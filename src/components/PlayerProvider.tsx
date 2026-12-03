@@ -43,11 +43,63 @@ type PlayerContextValue = {
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
+const SERVER_PLAYER_VALUE: PlayerContextValue = {
+  queue: [],
+  currentTrack: null,
+  currentIndex: -1,
+  status: {
+    id: 'server-render',
+    currentTime: 0,
+    playbackState: 'idle',
+    timeControlStatus: 'paused',
+    reasonForWaitingToPlay: '',
+    mute: false,
+    duration: 0,
+    playing: false,
+    loop: false,
+    didJustFinish: false,
+    isBuffering: false,
+    isLoaded: false,
+    playbackRate: 1,
+    shouldCorrectPitch: true,
+    isLive: false,
+    currentOffsetFromLive: null,
+    error: null,
+  },
+  isPlaying: false,
+  shuffle: false,
+  repeatMode: 'off',
+  volume: 1,
+  error: null,
+  playFrom: async () => {},
+  togglePlayback: async () => {},
+  next: async () => {},
+  previous: async () => {},
+  seekTo: async () => {},
+  toggleShuffle: () => {},
+  cycleRepeat: () => {},
+  setVolume: () => {},
+};
+
 function messageFrom(error: unknown): string {
   return error instanceof Error ? error.message : 'Audio playback failed.';
 }
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
+  const [isClientMounted, setIsClientMounted] = useState(false);
+
+  useEffect(() => {
+    setIsClientMounted(true);
+  }, []);
+
+  if (!isClientMounted) {
+    return <PlayerContext.Provider value={SERVER_PLAYER_VALUE}>{children}</PlayerContext.Provider>;
+  }
+
+  return <AudioPlayerProvider>{children}</AudioPlayerProvider>;
+}
+
+function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const { isGuest, session } = useAuth();
   const userId = session?.user.id;
   const player = useAudioPlayer(null, { updateInterval: 250 });
