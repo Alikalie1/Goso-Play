@@ -75,7 +75,7 @@ export default function VideoScreen() {
           <Pressable
             accessibilityRole="button"
             onPress={() => router.replace('/(tabs)/videos')}
-            style={styles.actionButton}>
+            style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
             <Text style={styles.actionText}>Browse videos</Text>
           </Pressable>
         </View>
@@ -97,7 +97,7 @@ export default function VideoScreen() {
           accessibilityRole="button"
           accessibilityLabel={isLandscape ? 'Switch to portrait' : 'Switch to landscape'}
           onPress={() => void toggleOrientation()}
-          style={styles.headerButton}>
+          style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
           <Text style={styles.headerButtonText}>{isLandscape ? 'Portrait' : 'Rotate'}</Text>
         </Pressable>
       </View>
@@ -151,6 +151,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: Brand.surface,
     alignItems: 'center',
+  },
+  pressed: {
+    opacity: 0.72,
   },
   headerButtonText: {
     color: Brand.text,

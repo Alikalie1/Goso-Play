@@ -86,7 +86,7 @@ export default function PermissionsScreen() {
                 accessibilityRole="button"
                 disabled={isLoading}
                 onPress={() => void requestMediaAccess()}
-                style={styles.tryAgainButton}>
+                style={({ pressed }) => [styles.tryAgainButton, pressed && styles.pressed]}>
                 <Text style={styles.tryAgain}>
                   Try requesting access again
                 </Text>
@@ -167,5 +167,8 @@ const styles = StyleSheet.create({
   tryAgainButton: {
     alignSelf: 'center',
     paddingVertical: 10,
+  },
+  pressed: {
+    opacity: 0.72,
   },
 });

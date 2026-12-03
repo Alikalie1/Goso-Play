@@ -73,7 +73,7 @@ export function AppTabBar({ state, emitter, navigateToTab }: AppTabBarProps) {
               accessibilityState={{ selected: focused }}
               key={route.key}
               onPress={onPress}
-              style={styles.tab}>
+              style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
               <SymbolView
                 name={tab.icon}
                 size={21}
@@ -108,6 +108,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+  },
+  pressed: {
+    opacity: 0.72,
   },
   label: {
     fontSize: 10,

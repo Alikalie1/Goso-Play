@@ -104,6 +104,7 @@ export default function SignupScreen() {
   };
 
   const submit = async () => {
+    if (isSubmitting) return;
     const validationErrors = validate(form);
     setErrors(validationErrors);
     setError(null);
@@ -185,7 +186,11 @@ export default function SignupScreen() {
                         accessibilityRole="radio"
                         accessibilityState={{ selected }}
                         onPress={() => updateField('gender', gender.value)}
-                        style={[styles.chip, selected && styles.selectedChip]}>
+                        style={({ pressed }) => [
+                          styles.chip,
+                          selected && styles.selectedChip,
+                          pressed && styles.pressed,
+                        ]}>
                         <Text style={[styles.chipText, selected && styles.selectedChipText]}>
                           {gender.label}
                         </Text>
@@ -255,7 +260,7 @@ export default function SignupScreen() {
                 accessibilityRole="button"
                 disabled={isSubmitting}
                 onPress={() => void skipForNow()}
-                style={styles.skipButton}>
+                style={({ pressed }) => [styles.skipButton, pressed && styles.pressed]}>
                 <Text style={styles.skipText}>Skip for now</Text>
               </Pressable>
             </View>
@@ -395,6 +400,9 @@ const styles = StyleSheet.create({
   skipButton: {
     alignSelf: 'center',
     padding: 8,
+  },
+  pressed: {
+    opacity: 0.72,
   },
   skipText: {
     color: Brand.textMuted,

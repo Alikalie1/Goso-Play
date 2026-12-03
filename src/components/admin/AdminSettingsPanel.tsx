@@ -156,9 +156,14 @@ export function AdminSettingsPanel() {
               {settings.map((setting) => (
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityState={{ selected: selectedKey === setting.key }}
                   key={setting.key}
                   onPress={() => selectSetting(setting)}
-                  style={[styles.settingChip, selectedKey === setting.key && styles.selectedChip]}>
+                  style={({ pressed }) => [
+                    styles.settingChip,
+                    selectedKey === setting.key && styles.selectedChip,
+                    pressed && styles.pressed,
+                  ]}>
                   <Text style={styles.settingChipText}>{setting.key}</Text>
                 </Pressable>
               ))}
@@ -203,14 +208,20 @@ export function AdminSettingsPanel() {
         <View style={styles.action}>
           <PrimaryButton title="Save setting" onPress={() => void saveSetting()} loading={isSaving} />
         </View>
-        <Pressable onPress={startNew} style={styles.secondaryButton}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={isSaving}
+          onPress={startNew}
+          style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
           <Text style={styles.secondaryText}>New</Text>
         </Pressable>
         {selectedKey && (
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Delete selected setting"
             disabled={isSaving}
             onPress={() => void deleteSetting()}
-            style={styles.secondaryButton}>
+            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
             <Text style={styles.deleteText}>Delete</Text>
           </Pressable>
         )}
@@ -291,6 +302,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
     backgroundColor: Brand.surfaceRaised,
+  },
+  pressed: {
+    opacity: 0.72,
   },
   secondaryText: {
     color: Brand.text,

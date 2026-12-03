@@ -64,7 +64,11 @@ export default function AdminDashboardScreen() {
               accessibilityState={{ selected: section === item.key }}
               key={item.key}
               onPress={() => setSection(item.key)}
-              style={[styles.sectionTab, section === item.key && styles.selectedTab]}>
+              style={({ pressed }) => [
+                styles.sectionTab,
+                section === item.key && styles.selectedTab,
+                pressed && styles.pressed,
+              ]}>
               <Text style={[styles.sectionText, section === item.key && styles.selectedText]}>
                 {item.label}
               </Text>
@@ -123,6 +127,9 @@ const styles = StyleSheet.create({
   },
   selectedTab: {
     backgroundColor: Brand.violet,
+  },
+  pressed: {
+    opacity: 0.76,
   },
   sectionText: {
     color: Brand.textMuted,

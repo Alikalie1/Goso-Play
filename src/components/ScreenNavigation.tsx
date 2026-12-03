@@ -23,7 +23,10 @@ export function ScreenNavigation({
 
   return (
     <View style={styles.container}>
-      <Pressable accessibilityRole="button" onPress={goBack} style={styles.button}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={goBack}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
         <Text style={styles.buttonText}>Back</Text>
       </Pressable>
       {title ? <Text numberOfLines={1} style={styles.title}>{title}</Text> : <View style={styles.spacer} />}
@@ -32,7 +35,7 @@ export function ScreenNavigation({
           accessibilityRole="button"
           accessibilityLabel="Go to Songs"
           onPress={() => router.replace('/(tabs)/songs')}
-          style={styles.button}>
+          style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
           <Text style={styles.buttonText}>Home</Text>
         </Pressable>
       ) : (
@@ -58,6 +61,9 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 12,
     backgroundColor: Brand.surface,
+  },
+  pressed: {
+    opacity: 0.72,
   },
   buttonText: {
     color: Brand.text,

@@ -34,6 +34,7 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
+    if (isSubmitting) return;
     setError(null);
     setIsSubmitting(true);
     try {
@@ -124,7 +125,7 @@ export default function LoginScreen() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.push('/(auth)/signup')}
-                style={styles.switchMode}>
+                style={({ pressed }) => [styles.switchMode, pressed && styles.pressed]}>
                 <Text style={styles.switchModeText}>
                   Don't have an account? <Text style={styles.switchModeAccent}>Sign up</Text>
                 </Text>
@@ -134,7 +135,7 @@ export default function LoginScreen() {
                 accessibilityRole="button"
                 disabled={isSubmitting}
                 onPress={() => void skipForNow()}
-                style={styles.switchMode}>
+                style={({ pressed }) => [styles.switchMode, pressed && styles.pressed]}>
                 <Text style={styles.switchModeAccent}>Skip for now</Text>
               </Pressable>
             </View>
@@ -223,6 +224,9 @@ const styles = StyleSheet.create({
   switchMode: {
     alignItems: 'center',
     paddingVertical: 8,
+  },
+  pressed: {
+    opacity: 0.72,
   },
   switchModeText: {
     color: Brand.textMuted,

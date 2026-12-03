@@ -16,6 +16,8 @@ import {
 } from 'react';
 
 import type { LocalTrack } from '@/lib/library';
+import { ensureTrack, getSettings, logPlay, saveSettings } from '@/lib/cloud';
+import { useAuth } from '@/providers/AuthProvider';
 
 export type RepeatMode = 'off' | 'all' | 'one';
 
@@ -27,6 +29,7 @@ type PlayerContextValue = {
   isPlaying: boolean;
   shuffle: boolean;
   repeatMode: RepeatMode;
+  volume: number;
   error: string | null;
   playFrom: (tracks: LocalTrack[], index: number) => Promise<void>;
   togglePlayback: () => Promise<void>;
@@ -35,6 +38,7 @@ type PlayerContextValue = {
   seekTo: (seconds: number) => Promise<void>;
   toggleShuffle: () => void;
   cycleRepeat: () => void;
+  setVolume: (volume: number) => void;
 };
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -44,15 +48,23 @@ function messageFrom(error: unknown): string {
 }
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
+  const { isGuest, session } = useAuth();
+  const userId = session?.user.id;
   const player = useAudioPlayer(null, { updateInterval: 250 });
   const status = useAudioPlayerStatus(player);
   const [queue, setQueue] = useState<LocalTrack[]>([]);
   const [currentIndex, setCurrentIndex] = useState(-1);
   const [shuffle, setShuffle] = useState(false);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
+  const [volume, setVolumeState] = useState(player.volume);
   const [operationError, setOperationError] = useState<string | null>(null);
+  const [cloudError, setCloudError] = useState<string | null>(null);
   const audioMode = useRef<Promise<void>>(Promise.resolve());
   const finishHandled = useRef(false);
+  const cloudPlayRef = useRef<{
+    trackId: Promise<string>;
+    logged: boolean;
+  } | null>(null);
   const currentTrack = queue[currentIndex] ?? null;
 
   useEffect(() => {
@@ -66,15 +78,105 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    setCloudError(null);
+    cloudPlayRef.current = null;
+    if (!userId || isGuest) {
+      setVolumeState(1);
+      setShuffle(false);
+      setRepeatMode('off');
+      try {
+        player.volume = 1;
+      } catch (volumeError: unknown) {
+        setOperationError(messageFrom(volumeError));
+      }
+      return () => {
+        active = false;
+      };
+    }
+
+    void (async () => {
+      try {
+        const settings = await getSettings();
+        if (!active) return;
+        if (!settings) {
+          await saveSettings({ volume: 1, shuffle: false, repeat_mode: 'off' });
+          return;
+        }
+        player.volume = settings.volume;
+        setVolumeState(settings.volume);
+        setShuffle(settings.shuffle);
+        setRepeatMode(settings.repeat_mode);
+      } catch (settingsError: unknown) {
+        if (active) {
+          setCloudError(
+            settingsError instanceof Error ? settingsError.message : 'Unable to load playback settings.',
+          );
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [isGuest, player, userId]);
+
+  const persistSettings = useCallback(
+    (patch: { volume?: number; shuffle?: boolean; repeat_mode?: RepeatMode }) => {
+      if (!userId || isGuest) return;
+      void saveSettings(patch).then(
+        () => setCloudError(null),
+        (settingsError: unknown) => {
+          setCloudError(
+            settingsError instanceof Error ? settingsError.message : 'Unable to save playback settings.',
+          );
+        },
+      );
+    },
+    [isGuest, userId],
+  );
+
+  const recordCloudPlay = useCallback((listenedMs: number) => {
+    const activePlay = cloudPlayRef.current;
+    if (!activePlay || activePlay.logged) return;
+    activePlay.logged = true;
+    void activePlay.trackId
+      .then((trackId) => logPlay(trackId, listenedMs))
+      .then(() => setCloudError(null))
+      .catch((historyError: unknown) => {
+        setCloudError(
+          historyError instanceof Error ? historyError.message : 'Unable to save playback history.',
+        );
+      });
+  }, []);
+
   const playTrackAt = useCallback(
     async (tracks: LocalTrack[], index: number) => {
       const selected = tracks[index];
       if (!selected) return;
 
+      recordCloudPlay(Math.round(status.currentTime * 1000));
       setOperationError(null);
       setQueue(tracks);
       setCurrentIndex(index);
       finishHandled.current = false;
+      if (userId && !isGuest) {
+        const trackId = ensureTrack({
+          filename: selected.filename,
+          title: selected.title,
+          durationMs: selected.durationMs,
+          mediaType: 'audio',
+        });
+        cloudPlayRef.current = { trackId, logged: false };
+        void trackId.catch((trackError: unknown) => {
+          setCloudError(
+            trackError instanceof Error ? trackError.message : 'Unable to sync this track.',
+          );
+        });
+      } else {
+        cloudPlayRef.current = null;
+      }
       try {
         await audioMode.current;
         player.replace({ uri: selected.uri, name: selected.title });
@@ -88,7 +190,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setOperationError(messageFrom(playbackError));
       }
     },
-    [player],
+    [isGuest, player, recordCloudPlay, status.currentTime, userId],
   );
 
   const playFrom = useCallback(
@@ -160,18 +262,43 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [currentTrack, player, status.duration],
   );
 
-  const toggleShuffle = useCallback(() => setShuffle((current) => !current), []);
+  const toggleShuffle = useCallback(() => {
+    const nextShuffle = !shuffle;
+    setShuffle(nextShuffle);
+    persistSettings({ shuffle: nextShuffle });
+  }, [persistSettings, shuffle]);
 
   const cycleRepeat = useCallback(() => {
-    setRepeatMode((current) => {
-      if (current === 'off') return 'all';
-      if (current === 'all') return 'one';
-      return 'off';
-    });
-  }, []);
+    const nextMode = repeatMode === 'off' ? 'all' : repeatMode === 'all' ? 'one' : 'off';
+    setRepeatMode(nextMode);
+    persistSettings({ repeat_mode: nextMode });
+  }, [persistSettings, repeatMode]);
+
+  const setVolume = useCallback(
+    (nextVolume: number) => {
+      if (!Number.isFinite(nextVolume)) {
+        setOperationError('Volume must be a finite number between 0 and 1.');
+        return;
+      }
+      const boundedVolume = Math.min(Math.max(nextVolume, 0), 1);
+      try {
+        player.volume = boundedVolume;
+        setVolumeState(boundedVolume);
+        setOperationError(null);
+        persistSettings({ volume: boundedVolume });
+      } catch (volumeError: unknown) {
+        setOperationError(messageFrom(volumeError));
+      }
+    },
+    [persistSettings, player],
+  );
 
   useEffect(() => {
-    if (!status.didJustFinish || finishHandled.current) return;
+    if (!status.didJustFinish) {
+      finishHandled.current = false;
+      return;
+    }
+    if (finishHandled.current) return;
     finishHandled.current = true;
     if (repeatMode === 'one') {
       void player
@@ -179,9 +306,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         .then(() => player.play())
         .catch((playbackError: unknown) => setOperationError(messageFrom(playbackError)));
     } else {
+      recordCloudPlay(Math.round(status.currentTime * 1000));
       void next();
     }
-  }, [next, player, repeatMode, status.didJustFinish]);
+  }, [next, player, recordCloudPlay, repeatMode, status.currentTime, status.didJustFinish]);
 
   const value = useMemo(
     () => ({
@@ -192,7 +320,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       isPlaying: status.playing,
       shuffle,
       repeatMode,
-      error: status.error || operationError,
+      volume,
+      error: status.error || operationError || cloudError,
       playFrom,
       togglePlayback,
       next,
@@ -200,6 +329,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       seekTo,
       toggleShuffle,
       cycleRepeat,
+      setVolume,
     }),
     [
       queue,
@@ -208,7 +338,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       status,
       shuffle,
       repeatMode,
+      volume,
       operationError,
+      cloudError,
       playFrom,
       togglePlayback,
       next,
@@ -216,6 +348,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       seekTo,
       toggleShuffle,
       cycleRepeat,
+      setVolume,
     ],
   );
 

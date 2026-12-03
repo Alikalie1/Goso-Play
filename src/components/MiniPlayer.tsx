@@ -18,7 +18,7 @@ export function MiniPlayer() {
         accessibilityRole="button"
         accessibilityLabel={`Open now playing: ${currentTrack.title}`}
         onPress={() => router.push('/now-playing')}
-        style={styles.track}>
+        style={({ pressed }) => [styles.track, pressed && styles.pressed]}>
         <CoverArt style={styles.cover} />
         <View style={styles.copy}>
           <Text numberOfLines={1} style={styles.title}>{currentTrack.title}</Text>
@@ -29,7 +29,7 @@ export function MiniPlayer() {
         accessibilityRole="button"
         accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
         onPress={() => void togglePlayback()}
-        style={styles.control}>
+        style={({ pressed }) => [styles.control, pressed && styles.pressed]}>
         <SymbolView
           name={{
             ios: isPlaying ? 'pause.fill' : 'play.fill',
@@ -44,7 +44,7 @@ export function MiniPlayer() {
         accessibilityRole="button"
         accessibilityLabel="Next track"
         onPress={() => void next()}
-        style={styles.control}>
+        style={({ pressed }) => [styles.control, pressed && styles.pressed]}>
         <SymbolView
           name={{ ios: 'forward.end.fill', android: 'skip_next', web: 'skip_next' }}
           size={22}
@@ -98,5 +98,8 @@ const styles = StyleSheet.create({
     height: 48,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pressed: {
+    opacity: 0.72,
   },
 });

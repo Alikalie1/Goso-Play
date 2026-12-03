@@ -48,6 +48,75 @@ create table if not exists public.app_settings (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.tracks (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users (id) on delete cascade,
+  track_key text not null check (length(trim(track_key)) > 0),
+  title text not null check (length(trim(title)) > 0),
+  artist text,
+  duration_ms bigint not null default 0 check (duration_ms >= 0),
+  media_type text not null default 'audio' check (media_type in ('audio', 'video')),
+  created_at timestamptz not null default now(),
+  unique (owner_id, track_key)
+);
+
+create table if not exists public.favorites (
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  track_id uuid not null references public.tracks (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, track_id)
+);
+
+create table if not exists public.playlists (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name text not null check (length(trim(name)) > 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.playlist_items (
+  id uuid primary key default gen_random_uuid(),
+  playlist_id uuid not null references public.playlists (id) on delete cascade,
+  track_id uuid not null references public.tracks (id) on delete cascade,
+  position integer not null default 0 check (position >= 0),
+  created_at timestamptz not null default now(),
+  unique (playlist_id, track_id)
+);
+
+create table if not exists public.play_history (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  track_id uuid not null references public.tracks (id) on delete cascade,
+  listened_ms bigint not null default 0 check (listened_ms >= 0),
+  played_at timestamptz not null default now()
+);
+
+create table if not exists public.user_settings (
+  user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  volume real not null default 1 check (volume between 0 and 1),
+  shuffle boolean not null default false,
+  repeat_mode text not null default 'off' check (repeat_mode in ('off', 'all', 'one')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.eq_presets (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name text not null check (length(trim(name)) > 0),
+  bands real[] not null default '{}',
+  bass_boost real not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists tracks_owner_id_idx on public.tracks (owner_id);
+create index if not exists favorites_track_id_idx on public.favorites (track_id);
+create index if not exists playlists_user_id_updated_at_idx on public.playlists (user_id, updated_at desc);
+create index if not exists playlist_items_playlist_position_idx on public.playlist_items (playlist_id, position);
+create index if not exists play_history_user_played_at_idx on public.play_history (user_id, played_at desc);
+create index if not exists eq_presets_user_created_at_idx on public.eq_presets (user_id, created_at);
+
 create or replace function public.current_app_role()
 returns public.app_role
 language sql
@@ -97,6 +166,7 @@ begin
   end if;
 
   if new.role is distinct from old.role
+    and (select auth.uid()) is not null
     and public.current_app_role() is distinct from 'super_admin'::public.app_role then
     raise exception 'Only a super admin can change account roles';
   end if;
@@ -107,6 +177,7 @@ begin
       from auth.users as auth_user
       where auth_user.id = old.id
     )
+    and (select auth.uid()) is not null
     and public.current_app_role() is distinct from 'super_admin'::public.app_role then
     raise exception 'Email addresses must be changed through Supabase Auth';
   end if;
@@ -142,6 +213,10 @@ begin
   set email = excluded.email,
       updated_at = now();
 
+  insert into public.user_settings (user_id)
+  values (new.id)
+  on conflict (user_id) do nothing;
+
   return new;
 end
 $$;
@@ -164,6 +239,16 @@ for each row execute function public.set_updated_at();
 drop trigger if exists app_settings_set_updated_at on public.app_settings;
 create trigger app_settings_set_updated_at
 before update on public.app_settings
+for each row execute function public.set_updated_at();
+
+drop trigger if exists playlists_set_updated_at on public.playlists;
+create trigger playlists_set_updated_at
+before update on public.playlists
+for each row execute function public.set_updated_at();
+
+drop trigger if exists user_settings_set_updated_at on public.user_settings;
+create trigger user_settings_set_updated_at
+before update on public.user_settings
 for each row execute function public.set_updated_at();
 
 drop trigger if exists on_auth_user_created on auth.users;
@@ -189,10 +274,22 @@ select
 from auth.users as auth_user
 on conflict (id) do nothing;
 
+insert into public.user_settings (user_id)
+select auth_user.id
+from auth.users as auth_user
+on conflict (user_id) do nothing;
+
 alter table public.profiles enable row level security;
 alter table public.curated_playlists enable row level security;
 alter table public.curated_playlist_items enable row level security;
 alter table public.app_settings enable row level security;
+alter table public.tracks enable row level security;
+alter table public.favorites enable row level security;
+alter table public.playlists enable row level security;
+alter table public.playlist_items enable row level security;
+alter table public.play_history enable row level security;
+alter table public.user_settings enable row level security;
+alter table public.eq_presets enable row level security;
 
 drop policy if exists profiles_select_own_or_super_admin on public.profiles;
 create policy profiles_select_own_or_super_admin
@@ -275,6 +372,154 @@ create policy app_settings_admin_delete
 on public.app_settings for delete to authenticated
 using (public.is_admin());
 
+drop policy if exists tracks_owner_all on public.tracks;
+create policy tracks_owner_all
+on public.tracks for all to authenticated
+using (owner_id = (select auth.uid()))
+with check (owner_id = (select auth.uid()));
+
+drop policy if exists tracks_owner_restrictive on public.tracks;
+create policy tracks_owner_restrictive
+on public.tracks as restrictive for all to public
+using (owner_id = (select auth.uid()))
+with check (owner_id = (select auth.uid()));
+
+drop policy if exists favorites_owner_all on public.favorites;
+create policy favorites_owner_all
+on public.favorites for all to authenticated
+using (
+  user_id = (select auth.uid())
+  and exists (
+    select 1 from public.tracks as track
+    where track.id = track_id and track.owner_id = (select auth.uid())
+  )
+)
+with check (
+  user_id = (select auth.uid())
+  and exists (
+    select 1 from public.tracks as track
+    where track.id = track_id and track.owner_id = (select auth.uid())
+  )
+);
+
+drop policy if exists favorites_owner_restrictive on public.favorites;
+create policy favorites_owner_restrictive
+on public.favorites as restrictive for all to public
+using (
+  user_id = (select auth.uid())
+  and exists (
+    select 1 from public.tracks as track
+    where track.id = track_id and track.owner_id = (select auth.uid())
+  )
+)
+with check (
+  user_id = (select auth.uid())
+  and exists (
+    select 1 from public.tracks as track
+    where track.id = track_id and track.owner_id = (select auth.uid())
+  )
+);
+
+drop policy if exists playlists_owner_all on public.playlists;
+create policy playlists_owner_all
+on public.playlists for all to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+drop policy if exists playlists_owner_restrictive on public.playlists;
+create policy playlists_owner_restrictive
+on public.playlists as restrictive for all to public
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+drop policy if exists playlist_items_owner_all on public.playlist_items;
+create policy playlist_items_owner_all
+on public.playlist_items for all to authenticated
+using (
+  exists (
+    select 1 from public.playlists as playlist
+    where playlist.id = playlist_id and playlist.user_id = (select auth.uid())
+  )
+)
+with check (
+  exists (
+    select 1 from public.playlists as playlist
+    where playlist.id = playlist_id and playlist.user_id = (select auth.uid())
+  )
+  and exists (
+    select 1 from public.tracks as track
+    where track.id = track_id and track.owner_id = (select auth.uid())
+  )
+);
+
+drop policy if exists playlist_items_owner_restrictive on public.playlist_items;
+create policy playlist_items_owner_restrictive
+on public.playlist_items as restrictive for all to public
+using (
+  exists (
+    select 1 from public.playlists as playlist
+    where playlist.id = playlist_id and playlist.user_id = (select auth.uid())
+  )
+)
+with check (
+  exists (
+    select 1 from public.playlists as playlist
+    where playlist.id = playlist_id and playlist.user_id = (select auth.uid())
+  )
+  and exists (
+    select 1 from public.tracks as track
+    where track.id = track_id and track.owner_id = (select auth.uid())
+  )
+);
+
+drop policy if exists play_history_owner_all on public.play_history;
+create policy play_history_owner_all
+on public.play_history for all to authenticated
+using (user_id = (select auth.uid()))
+with check (
+  user_id = (select auth.uid())
+  and exists (
+    select 1 from public.tracks as track
+    where track.id = track_id and track.owner_id = (select auth.uid())
+  )
+);
+
+drop policy if exists play_history_owner_restrictive on public.play_history;
+create policy play_history_owner_restrictive
+on public.play_history as restrictive for all to public
+using (user_id = (select auth.uid()))
+with check (
+  user_id = (select auth.uid())
+  and exists (
+    select 1 from public.tracks as track
+    where track.id = track_id and track.owner_id = (select auth.uid())
+  )
+);
+
+drop policy if exists user_settings_owner_all on public.user_settings;
+create policy user_settings_owner_all
+on public.user_settings for all to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+drop policy if exists user_settings_owner_restrictive on public.user_settings;
+create policy user_settings_owner_restrictive
+on public.user_settings as restrictive for all to public
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+drop policy if exists eq_presets_owner_all on public.eq_presets;
+create policy eq_presets_owner_all
+on public.eq_presets for all to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+drop policy if exists eq_presets_owner_restrictive on public.eq_presets;
+create policy eq_presets_owner_restrictive
+on public.eq_presets as restrictive for all to public
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
 grant usage on schema public to anon, authenticated;
 grant usage on type public.app_role to authenticated;
 grant select on public.profiles to authenticated;
@@ -283,6 +528,8 @@ grant select on public.curated_playlists, public.curated_playlist_items, public.
 to anon, authenticated;
 grant insert, update, delete on public.curated_playlists, public.curated_playlist_items, public.app_settings
 to authenticated;
+grant select, insert, update, delete on public.tracks, public.favorites, public.playlists,
+  public.playlist_items, public.play_history, public.user_settings, public.eq_presets to authenticated;
 revoke all on function public.current_app_role() from public, anon;
 grant execute on function public.current_app_role() to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;

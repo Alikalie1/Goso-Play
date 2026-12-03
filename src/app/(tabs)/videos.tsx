@@ -112,7 +112,10 @@ export default function VideosScreen() {
       <SafeAreaView style={styles.centered}>
         <Text style={styles.heading}>Video access needed</Text>
         <Text style={styles.body}>Allow access to your device videos to browse them.</Text>
-        <Pressable onPress={() => router.push('/permissions')} style={styles.retryButton}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/permissions')}
+          style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}>
           <Text style={styles.retryText}>Review permissions</Text>
         </Pressable>
       </SafeAreaView>
@@ -133,7 +136,10 @@ export default function VideosScreen() {
       <SafeAreaView style={styles.centered}>
         <Text style={styles.heading}>Could not load videos</Text>
         <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
-        <Pressable onPress={() => void refresh()} style={styles.retryButton}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void refresh()}
+          style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}>
           <Text style={styles.retryText}>Try again</Text>
         </Pressable>
       </SafeAreaView>
@@ -185,7 +191,10 @@ export default function VideosScreen() {
           isLoadingMore ? (
             <ActivityIndicator color={Brand.gold} style={styles.footer} />
           ) : hasNextPage ? (
-            <Pressable onPress={() => void loadMore()} style={styles.loadMore}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void loadMore()}
+              style={({ pressed }) => [styles.loadMore, pressed && styles.pressed]}>
               <Text style={styles.retryText}>Load more videos</Text>
             </Pressable>
           ) : undefined

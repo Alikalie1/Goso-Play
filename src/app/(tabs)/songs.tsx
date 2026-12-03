@@ -1,6 +1,7 @@
+import { SymbolView } from 'expo-symbols';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -17,10 +18,13 @@ import { CoverArt } from '@/components/CoverArt';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { usePlayer } from '@/components/PlayerProvider';
 import { Brand } from '@/constants/theme';
+import { ensureTrack, getFavorites, toggleFavorite } from '@/lib/cloud';
 import { getAudioPage, type LocalTrack } from '@/lib/library';
+import { requireAccount } from '@/lib/requireAccount';
 import { usePublicSettings } from '@/hooks/usePublicSettings';
 import { useLibraryPermission } from '@/providers/LibraryPermissionProvider';
 import { usePagedMedia } from '@/hooks/usePagedMedia';
+import { useAuth } from '@/providers/AuthProvider';
 
 const getTrackKey = (track: LocalTrack) => track.track_key;
 
@@ -34,11 +38,80 @@ function formatDuration(durationMs: number): string {
 export default function SongsScreen() {
   const router = useRouter();
   const { hasAccess } = useLibraryPermission();
+  const { isGuest, session } = useAuth();
   const { settings, error: settingsError } = usePublicSettings();
   const { playFrom } = usePlayer();
   const [query, setQuery] = useState('');
+  const [favoriteKeys, setFavoriteKeys] = useState<Set<string>>(new Set());
+  const [favoriteLoadingKey, setFavoriteLoadingKey] = useState<string | null>(null);
+  const [isLoadingFavorites, setIsLoadingFavorites] = useState(false);
+  const [cloudError, setCloudError] = useState<string | null>(null);
   const { items, isLoading, isLoadingMore, hasNextPage, error, refresh, loadMore } =
     usePagedMedia(getAudioPage, getTrackKey);
+
+  useEffect(() => {
+    let active = true;
+    if (!session || isGuest) {
+      setFavoriteKeys(new Set());
+      setCloudError(null);
+      setIsLoadingFavorites(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    setIsLoadingFavorites(true);
+    void getFavorites()
+      .then((favorites) => {
+        if (active) setFavoriteKeys(new Set(favorites.map((track) => track.track_key)));
+      })
+      .catch((favoriteError: unknown) => {
+        if (active) {
+          setCloudError(
+            favoriteError instanceof Error ? favoriteError.message : 'Unable to load favorites.',
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoadingFavorites(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isGuest, session?.user.id]);
+
+  const handleFavorite = async (track: LocalTrack) => {
+    if (!session || isGuest) {
+      requireAccount(isGuest, 'favorites');
+      return;
+    }
+    if (favoriteLoadingKey || isLoadingFavorites) return;
+    setFavoriteLoadingKey(track.track_key);
+    setCloudError(null);
+    try {
+      const trackId = await ensureTrack({
+        filename: track.filename,
+        title: track.title,
+        durationMs: track.durationMs,
+        mediaType: 'audio',
+      });
+      const wasFavorite = favoriteKeys.has(track.track_key);
+      await toggleFavorite(trackId, wasFavorite);
+      setFavoriteKeys((current) => {
+        const next = new Set(current);
+        if (wasFavorite) next.delete(track.track_key);
+        else next.add(track.track_key);
+        return next;
+      });
+    } catch (favoriteError: unknown) {
+      setCloudError(
+        favoriteError instanceof Error ? favoriteError.message : 'Unable to update favorite.',
+      );
+    } finally {
+      setFavoriteLoadingKey(null);
+    }
+  };
 
   const filteredTracks = useMemo(() => {
     const search = query.trim().toLocaleLowerCase();
@@ -92,6 +165,11 @@ export default function SongsScreen() {
           Public settings: {settingsError}
         </Text>
       )}
+      {cloudError && (
+        <Text accessibilityRole="alert" style={styles.inlineError}>
+          Cloud library: {cloudError}
+        </Text>
+      )}
 
       <View style={styles.searchBox}>
         <Image
@@ -142,30 +220,56 @@ export default function SongsScreen() {
           isLoadingMore ? (
             <ActivityIndicator color={Brand.gold} style={styles.footer} />
           ) : hasNextPage ? (
-            <Pressable onPress={() => void loadMore()} style={styles.loadMore}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void loadMore()}
+              style={({ pressed }) => [styles.loadMore, pressed && styles.pressed]}>
               <Text style={styles.loadMoreText}>Load more songs</Text>
             </Pressable>
           ) : undefined
         }
         renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              const startIndex = items.findIndex((track) => track.track_key === item.track_key);
-              void playFrom(items, startIndex);
-            }}
-            style={({ pressed }) => [styles.trackRow, pressed && styles.pressed]}>
-            <CoverArt
-              uri={null}
-              style={styles.cover}
-              accessibilityLabel={`${item.title} cover`}
-            />
-            <View style={styles.trackDetails}>
-              <Text numberOfLines={1} style={styles.trackTitle}>{item.title}</Text>
-              <Text numberOfLines={1} style={styles.trackFilename}>{item.filename}</Text>
-            </View>
+          <View style={styles.trackRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                const startIndex = items.findIndex((track) => track.track_key === item.track_key);
+                void playFrom(items, startIndex);
+              }}
+              style={({ pressed }) => [styles.trackMain, pressed && styles.pressed]}>
+              <CoverArt
+                uri={null}
+                style={styles.cover}
+                accessibilityLabel={`${item.title} cover`}
+              />
+              <View style={styles.trackDetails}>
+                <Text numberOfLines={1} style={styles.trackTitle}>{item.title}</Text>
+                <Text numberOfLines={1} style={styles.trackFilename}>{item.filename}</Text>
+              </View>
+            </Pressable>
             <Text style={styles.duration}>{formatDuration(item.durationMs)}</Text>
-          </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={favoriteKeys.has(item.track_key) ? `Remove ${item.title} from favorites` : `Add ${item.title} to favorites`}
+              accessibilityState={{ disabled: isLoadingFavorites || favoriteLoadingKey !== null, selected: favoriteKeys.has(item.track_key) }}
+              disabled={isLoadingFavorites || favoriteLoadingKey !== null}
+              onPress={() => void handleFavorite(item)}
+              style={({ pressed }) => [styles.favoriteButton, pressed && styles.pressed]}>
+              {favoriteLoadingKey === item.track_key ? (
+                <ActivityIndicator color={Brand.pink} size="small" />
+              ) : (
+                <SymbolView
+                  name={{
+                    ios: favoriteKeys.has(item.track_key) ? 'heart.fill' : 'heart',
+                    android: favoriteKeys.has(item.track_key) ? 'favorite' : 'favorite_border',
+                    web: favoriteKeys.has(item.track_key) ? 'favorite' : 'favorite_border',
+                  }}
+                  size={20}
+                  tintColor={favoriteKeys.has(item.track_key) ? Brand.pink : Brand.textMuted}
+                />
+              )}
+            </Pressable>
+          </View>
         )}
       />
     </SafeAreaView>
@@ -250,6 +354,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: 'rgba(255,255,255,0.08)',
   },
+  trackMain: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
   pressed: {
     opacity: 0.72,
   },
@@ -275,6 +386,12 @@ const styles = StyleSheet.create({
     color: Brand.textMuted,
     fontSize: 12,
     fontVariant: ['tabular-nums'],
+  },
+  favoriteButton: {
+    width: 40,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   empty: {
     alignItems: 'center',

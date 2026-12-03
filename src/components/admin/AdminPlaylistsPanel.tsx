@@ -279,9 +279,14 @@ export function AdminPlaylistsPanel() {
               {playlists.map((playlist) => (
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityState={{ selected: selectedId === playlist.id }}
                   key={playlist.id}
                   onPress={() => selectPlaylist(playlist)}
-                  style={[styles.playlistChip, selectedId === playlist.id && styles.selectedChip]}>
+                  style={({ pressed }) => [
+                    styles.playlistChip,
+                    selectedId === playlist.id && styles.selectedChip,
+                    pressed && styles.pressed,
+                  ]}>
                   <Text numberOfLines={1} style={styles.playlistChipText}>{playlist.title}</Text>
                 </Pressable>
               ))}
@@ -317,23 +322,41 @@ export function AdminPlaylistsPanel() {
 
       <View style={styles.switchRow}>
         <Text style={styles.switchLabel}>Featured</Text>
-        <Switch value={isFeatured} onValueChange={setIsFeatured} trackColor={{ true: Brand.violet }} />
+        <Switch
+          accessibilityLabel="Featured playlist"
+          disabled={isSaving}
+          value={isFeatured}
+          onValueChange={setIsFeatured}
+          trackColor={{ true: Brand.violet }}
+        />
         <Text style={styles.switchLabel}>Published</Text>
-        <Switch value={isPublished} onValueChange={setIsPublished} trackColor={{ true: Brand.violet }} />
+        <Switch
+          accessibilityLabel="Published playlist"
+          disabled={isSaving}
+          value={isPublished}
+          onValueChange={setIsPublished}
+          trackColor={{ true: Brand.violet }}
+        />
       </View>
 
       <View style={styles.actions}>
         <View style={styles.action}>
           <PrimaryButton title="Save playlist" onPress={() => void savePlaylist()} loading={isSaving} />
         </View>
-        <Pressable onPress={startNew} style={styles.secondaryButton}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={isSaving}
+          onPress={startNew}
+          style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
           <Text style={styles.secondaryText}>New</Text>
         </Pressable>
         {selectedId && (
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Delete selected playlist"
             disabled={isSaving}
             onPress={() => void deletePlaylist()}
-            style={styles.secondaryButton}>
+            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
             <Text style={styles.deleteText}>Delete</Text>
           </Pressable>
         )}
@@ -344,7 +367,12 @@ export function AdminPlaylistsPanel() {
           <Text style={styles.subheading}>Tracks ({items.length})</Text>
           {items.map((item) => (
             <View key={item.id} style={styles.itemRow}>
-              <Pressable onPress={() => selectItem(item)} style={styles.itemDetails}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${item.title}`}
+                disabled={isSaving}
+                onPress={() => selectItem(item)}
+                style={({ pressed }) => [styles.itemDetails, pressed && styles.pressed]}>
                 <Text numberOfLines={1} style={styles.itemTitle}>{item.title}</Text>
                 <Text numberOfLines={1} style={styles.muted}>{item.track_key}</Text>
               </Pressable>
@@ -488,6 +516,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
     backgroundColor: Brand.surfaceRaised,
+  },
+  pressed: {
+    opacity: 0.72,
   },
   secondaryText: {
     color: Brand.text,

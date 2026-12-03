@@ -104,9 +104,14 @@ export function AdminUsersPanel({ onRoleChanged }: { onRoleChanged: () => void }
           {profiles.map((profile) => (
             <Pressable
               accessibilityRole="button"
+              accessibilityState={{ selected: selectedId === profile.id }}
               key={profile.id}
               onPress={() => selectProfile(profile)}
-              style={[styles.profileRow, selectedId === profile.id && styles.selectedRow]}>
+              style={({ pressed }) => [
+                styles.profileRow,
+                selectedId === profile.id && styles.selectedRow,
+                pressed && styles.pressed,
+              ]}>
               <View style={styles.profileDetails}>
                 <Text numberOfLines={1} style={styles.profileName}>
                   {profile.full_name || profile.email}
@@ -129,9 +134,14 @@ export function AdminUsersPanel({ onRoleChanged }: { onRoleChanged: () => void }
               <Pressable
                 accessibilityRole="radio"
                 accessibilityState={{ selected: targetRole === role }}
+                disabled={isSaving}
                 key={role}
                 onPress={() => setTargetRole(role)}
-                style={[styles.roleOption, targetRole === role && styles.selectedRole]}>
+                style={({ pressed }) => [
+                  styles.roleOption,
+                  targetRole === role && styles.selectedRole,
+                  pressed && styles.pressed,
+                ]}>
                 <Text style={styles.roleOptionText}>{role.replace('_', ' ')}</Text>
               </Pressable>
             ))}
@@ -187,6 +197,9 @@ const styles = StyleSheet.create({
   },
   selectedRow: {
     backgroundColor: Brand.surfaceRaised,
+  },
+  pressed: {
+    opacity: 0.76,
   },
   profileDetails: {
     flex: 1,

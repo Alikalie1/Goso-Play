@@ -90,11 +90,24 @@ export default function NowPlayingScreen() {
         <Pressable
           accessibilityRole="adjustable"
           accessibilityLabel="Seek"
+          accessibilityValue={{
+            min: 0,
+            max: Math.floor(duration),
+            now: Math.floor(status.currentTime),
+          }}
+          accessibilityActions={[
+            { name: 'increment', label: 'Seek forward 10 seconds' },
+            { name: 'decrement', label: 'Seek backward 10 seconds' },
+          ]}
+          onAccessibilityAction={({ nativeEvent }) => {
+            if (nativeEvent.actionName === 'increment') void seekTo(status.currentTime + 10);
+            if (nativeEvent.actionName === 'decrement') void seekTo(status.currentTime - 10);
+          }}
           onLayout={(event) => setSeekWidth(event.nativeEvent.layout.width)}
           onPress={(event) =>
             void seekTo((event.nativeEvent.locationX / Math.max(seekWidth, 1)) * duration)
           }
-          style={styles.seekTrack}>
+          style={({ pressed }) => [styles.seekTrack, pressed && styles.seekPressed]}>
           <View style={[styles.seekFill, { width: `${progress * 100}%` }]} />
           <View style={[styles.seekThumb, { left: `${progress * 100}%` }]} />
         </Pressable>
@@ -113,7 +126,7 @@ export default function NowPlayingScreen() {
             accessibilityRole="button"
             accessibilityLabel={shuffle ? 'Disable shuffle' : 'Enable shuffle'}
             onPress={toggleShuffle}
-            style={styles.sideControl}>
+            style={({ pressed }) => [styles.sideControl, pressed && styles.pressed]}>
             <SymbolView
               name={{ ios: 'shuffle', android: 'shuffle', web: 'shuffle' }}
               size={22}
@@ -124,7 +137,7 @@ export default function NowPlayingScreen() {
             accessibilityRole="button"
             accessibilityLabel="Previous track"
             onPress={() => void previous()}
-            style={styles.control}>
+            style={({ pressed }) => [styles.control, pressed && styles.pressed]}>
             <SymbolView
               name={{ ios: 'backward.end.fill', android: 'skip_previous', web: 'skip_previous' }}
               size={30}
@@ -135,7 +148,7 @@ export default function NowPlayingScreen() {
             accessibilityRole="button"
             accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
             onPress={() => void togglePlayback()}
-            style={styles.playButton}>
+            style={({ pressed }) => [styles.playButton, pressed && styles.playPressed]}>
             <SymbolView
               name={{
                 ios: isPlaying ? 'pause.fill' : 'play.fill',
@@ -150,7 +163,7 @@ export default function NowPlayingScreen() {
             accessibilityRole="button"
             accessibilityLabel="Next track"
             onPress={() => void next()}
-            style={styles.control}>
+            style={({ pressed }) => [styles.control, pressed && styles.pressed]}>
             <SymbolView
               name={{ ios: 'forward.end.fill', android: 'skip_next', web: 'skip_next' }}
               size={30}
@@ -161,7 +174,7 @@ export default function NowPlayingScreen() {
             accessibilityRole="button"
             accessibilityLabel={`Repeat ${repeatMode}`}
             onPress={cycleRepeat}
-            style={styles.sideControl}>
+            style={({ pressed }) => [styles.sideControl, pressed && styles.pressed]}>
             <SymbolView
               name={{ ios: 'repeat', android: 'repeat', web: 'repeat' }}
               size={22}
@@ -214,6 +227,9 @@ const styles = StyleSheet.create({
     height: 20,
     justifyContent: 'center',
   },
+  seekPressed: {
+    opacity: 0.72,
+  },
   seekFill: {
     height: 4,
     borderRadius: 2,
@@ -259,6 +275,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pressed: {
+    opacity: 0.72,
+  },
   control: {
     width: 50,
     height: 56,
@@ -272,6 +291,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 34,
     backgroundColor: Brand.gold,
+  },
+  playPressed: {
+    transform: [{ scale: 0.94 }],
   },
   repeatOne: {
     position: 'absolute',

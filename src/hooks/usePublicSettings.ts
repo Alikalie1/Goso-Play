@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { getAppSettings } from '@/lib/cloud';
 import { supabase, supabaseConfigError } from '@/lib/supabase';
 
 export type PublicSettings = {
@@ -33,19 +34,12 @@ export function usePublicSettings() {
 
     void (async () => {
       try {
-        const { data, error: queryError } = await supabase
-          .from('app_settings')
-          .select('key,value');
+        const values = await getAppSettings();
         if (!active) return;
-        if (queryError) {
-          setError(queryError.message);
-          return;
-        }
-
         const next = { ...DEFAULT_SETTINGS };
-        for (const setting of data ?? []) {
-          if (isPublicSettingKey(setting.key) && typeof setting.value === 'string') {
-            next[setting.key] = setting.value;
+        for (const [key, value] of Object.entries(values)) {
+          if (isPublicSettingKey(key) && typeof value === 'string') {
+            next[key] = value;
           }
         }
         setSettings(next);

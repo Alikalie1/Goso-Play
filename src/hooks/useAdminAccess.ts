@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { supabase, supabaseConfigError } from '@/lib/supabase';
+import { isAdmin } from '@/lib/cloud';
 import { useAuth } from '@/providers/AuthProvider';
 
 export type AppRole = 'user' | 'admin' | 'super_admin';
@@ -76,7 +77,7 @@ export function useAdminAccess() {
 
   return {
     role,
-    isAdmin: role === 'admin' || role === 'super_admin',
+    isAdmin: isAdmin(role ?? undefined),
     isSuperAdmin: role === 'super_admin',
     isLoading,
     error,
