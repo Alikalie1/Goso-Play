@@ -6,34 +6,29 @@
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "gosoplay",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/images/icon.png"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.alikalie1.gosoplay"
     },
     "android": {
+      "package": "com.alikalie1.gosoplay",
       "permissions": [
-        "READ_MEDIA_AUDIO",
-        "READ_MEDIA_VIDEO",
         "POST_NOTIFICATIONS",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-        "android.permission.READ_MEDIA_AUDIO",
-        "android.permission.READ_MEDIA_VIDEO"
+        "MODIFY_AUDIO_SETTINGS",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "READ_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#14082E",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "package": "com.alikalie1.gosoplay"
+      "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -61,10 +56,7 @@
         {
           "photosPermission": "Goso Play needs access to your music and videos to show your library.",
           "savePhotosPermission": "Goso Play needs access to save media.",
-          "granularPermissions": [
-            "audio",
-            "video"
-          ]
+          "granularPermissions": ["audio", "video"]
         }
       ],
       "expo-screen-orientation",
@@ -75,14 +67,8 @@
       "reactCompiler": true
     },
     "extra": {
-      "router": {
-        "asyncRoutes": {
-          "web": true
-        }
-      },
-      "eas": {
-        "projectId": "fa972d04-acdc-4706-b1dc-f7257ff98b23"
-      }
+      "router": { "asyncRoutes": { "web": true } },
+      "eas": { "projectId": "fa972d04-acdc-4706-b1dc-f7257ff98b23" }
     }
   }
 }
