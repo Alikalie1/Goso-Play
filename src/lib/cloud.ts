@@ -4,9 +4,11 @@ export type CloudProfile = {
   id: string;
   email: string;
   full_name: string;
-  gender: string | null;
+  gender: 'male' | 'female' | 'other' | 'prefer_not_to_say' | null;
   role: 'user' | 'admin' | 'super_admin';
 };
+
+export type ProfileGender = NonNullable<CloudProfile['gender']>;
 
 export type CloudTrack = {
   id: string;
@@ -88,6 +90,25 @@ export async function getMyProfile(): Promise<CloudProfile | null> {
     .maybeSingle();
   throwOnError(error);
   return (data as CloudProfile | null) ?? null;
+}
+
+export async function updateMyProfile(
+  fullName: string,
+  gender: ProfileGender,
+): Promise<CloudProfile> {
+  const normalizedName = fullName.trim();
+  if (normalizedName.length < 2) throw new Error('Enter a name with at least 2 characters.');
+
+  const userId = await currentUserId();
+  const { data, error } = await client()
+    .from('profiles')
+    .update({ full_name: normalizedName, gender })
+    .eq('id', userId)
+    .select('id,email,full_name,gender,role')
+    .maybeSingle();
+  throwOnError(error);
+  if (!data) throw new Error('Profile was not found or could not be updated.');
+  return data as CloudProfile;
 }
 
 export const isAdmin = (role?: string): boolean => role === 'admin' || role === 'super_admin';

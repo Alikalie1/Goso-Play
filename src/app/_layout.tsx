@@ -1,4 +1,12 @@
-import { DarkTheme, Stack, ThemeProvider, useRouter, useSegments } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider as NavigationThemeProvider,
+  useRouter,
+  useSegments,
+} from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useCallback, useEffect, useState } from 'react';
@@ -7,6 +15,7 @@ import { Brand } from '@/constants/theme';
 import { PlayerProvider } from '@/components/PlayerProvider';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
+import { ThemeProvider, useAppTheme } from '@/providers/ThemeProvider';
 import {
   LibraryPermissionProvider,
   useLibraryPermission,
@@ -18,6 +27,7 @@ void SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
 
 function RootNavigator() {
   const { isGuest, isLoading, session } = useAuth();
+  const { colorScheme } = useAppTheme();
   const { hasAccess, isLoading: isPermissionLoading } = useLibraryPermission();
   const segments = useSegments();
   const router = useRouter();
@@ -53,7 +63,8 @@ function RootNavigator() {
   }, [currentGroup, hasAccess, isGuest, isLoading, isPermissionLoading, router, session]);
 
   return (
-    <ThemeProvider value={DarkTheme}>
+    <NavigationThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -61,7 +72,7 @@ function RootNavigator() {
         }}>
         <Stack.Screen name="video" options={{ orientation: 'default' }} />
       </Stack>
-    </ThemeProvider>
+    </NavigationThemeProvider>
   );
 }
 
@@ -70,13 +81,15 @@ export default function RootLayout() {
   const finishSplash = useCallback(() => setSplashVisible(false), []);
 
   return (
-    <AuthProvider>
-      <LibraryPermissionProvider>
-        <PlayerProvider>
-          <RootNavigator />
-          {splashVisible && <AnimatedSplash onFinish={finishSplash} />}
-        </PlayerProvider>
-      </LibraryPermissionProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <LibraryPermissionProvider>
+          <PlayerProvider>
+            <RootNavigator />
+            {splashVisible && <AnimatedSplash onFinish={finishSplash} />}
+          </PlayerProvider>
+        </LibraryPermissionProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

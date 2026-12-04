@@ -5,35 +5,52 @@
 
 import '@/global.css';
 
-import { Platform } from 'react-native';
+import {
+  DynamicColorIOS,
+  Platform,
+  PlatformColor,
+  type ColorValue,
+} from 'react-native';
+
+function adaptiveColor(
+  light: string,
+  dark: string,
+  androidResource: string,
+  webVariable: string,
+): ColorValue {
+  if (Platform.OS === 'ios') return DynamicColorIOS({ light, dark });
+  if (Platform.OS === 'android') return PlatformColor(`?attr/${androidResource}`);
+  if (Platform.OS === 'web') return `var(--goso-${webVariable})`;
+  return dark;
+}
 
 export const Brand = {
   violet: '#7C3AED',
   pink: '#DB2777',
-  gold: '#FBBF24',
-  background: '#14082E',
-  surface: '#21113B',
-  surfaceRaised: '#2A1748',
-  text: '#FFFFFF',
-  textMuted: '#B9A8D4',
-  danger: '#FB7185',
-  success: '#34D399',
+  gold: adaptiveColor('#845800', '#FBBF24', 'colorAccent', 'gold'),
+  background: adaptiveColor('#F8F5FC', '#14082E', 'colorBackground', 'background'),
+  surface: adaptiveColor('#FFFFFF', '#21113B', 'colorBackgroundFloating', 'surface'),
+  surfaceRaised: adaptiveColor('#EEE7F7', '#2A1748', 'colorBackgroundFloating', 'surface-raised'),
+  text: adaptiveColor('#241A30', '#FFFFFF', 'textColorPrimary', 'text'),
+  textMuted: adaptiveColor('#6B5E7A', '#B9A8D4', 'textColorSecondary', 'text-muted'),
+  danger: adaptiveColor('#B42344', '#FB7185', 'colorError', 'danger'),
+  success: adaptiveColor('#087443', '#34D399', 'colorAccent', 'success'),
 } as const;
 
 export const Colors = {
   dark: {
-    text: Brand.text,
-    background: Brand.background,
-    backgroundElement: Brand.surface,
-    backgroundSelected: Brand.surfaceRaised,
-    textSecondary: Brand.textMuted,
+    text: '#FFFFFF',
+    background: '#14082E',
+    backgroundElement: '#21113B',
+    backgroundSelected: '#2A1748',
+    textSecondary: '#B9A8D4',
   },
   light: {
-    text: Brand.text,
-    background: Brand.background,
-    backgroundElement: Brand.surface,
-    backgroundSelected: Brand.surfaceRaised,
-    textSecondary: Brand.textMuted,
+    text: '#241A30',
+    background: '#F8F5FC',
+    backgroundElement: '#FFFFFF',
+    backgroundSelected: '#EEE7F7',
+    textSecondary: '#6B5E7A',
   },
 } as const;
 

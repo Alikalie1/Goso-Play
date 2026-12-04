@@ -145,7 +145,7 @@ export default function SignupScreen() {
   return (
     <View style={styles.container}>
       <AuthBackdrop />
-      <StatusBar style="light" />
+      <StatusBar style="auto" />
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -255,6 +255,11 @@ export default function SignupScreen() {
               <View style={styles.switchRow}>
                 <Text style={styles.muted}>Already have an account? </Text>
                 <Link href="/(auth)/login" style={styles.link}>Log in</Link>
+              </View>
+              <View style={styles.switchRow}>
+                <Link href="/privacy" style={styles.link}>Privacy policy</Link>
+                <Text style={styles.muted}> · </Text>
+                <Link href="/terms" style={styles.link}>Terms</Link>
               </View>
               <Pressable
                 accessibilityRole="button"

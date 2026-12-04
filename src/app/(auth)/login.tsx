@@ -62,7 +62,7 @@ export default function LoginScreen() {
   return (
     <View style={styles.container}>
       <AuthBackdrop />
-      <StatusBar style="light" />
+      <StatusBar style="auto" />
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}

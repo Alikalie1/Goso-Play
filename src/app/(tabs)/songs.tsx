@@ -17,7 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CoverArt } from '@/components/CoverArt';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { usePlayer } from '@/components/PlayerProvider';
-import { Brand } from '@/constants/theme';
+import { Brand, Colors } from '@/constants/theme';
 import { ensureTrack, getFavorites, toggleFavorite } from '@/lib/cloud';
 import { getAudioPage, type LocalTrack } from '@/lib/library';
 import { requireAccount } from '@/lib/requireAccount';
@@ -25,6 +25,7 @@ import { usePublicSettings } from '@/hooks/usePublicSettings';
 import { useLibraryPermission } from '@/providers/LibraryPermissionProvider';
 import { usePagedMedia } from '@/hooks/usePagedMedia';
 import { useAuth } from '@/providers/AuthProvider';
+import { useAppTheme } from '@/providers/ThemeProvider';
 
 const getTrackKey = (track: LocalTrack) => track.track_key;
 
@@ -39,6 +40,9 @@ export default function SongsScreen() {
   const router = useRouter();
   const { hasAccess } = useLibraryPermission();
   const { isGuest, session } = useAuth();
+  const { colorScheme } = useAppTheme();
+  const searchIconTint =
+    colorScheme === 'light' ? Colors.light.textSecondary : Colors.dark.textSecondary;
   const { settings, error: settingsError } = usePublicSettings();
   const { playFrom } = usePlayer();
   const [query, setQuery] = useState('');
@@ -176,13 +180,12 @@ export default function SongsScreen() {
           source={require('@/assets/images/tabIcons/home.png')}
           style={styles.searchIcon}
           contentFit="contain"
-          tintColor={Brand.textMuted}
+          tintColor={searchIconTint}
         />
         <TextInput
           accessibilityLabel="Search songs"
           onChangeText={setQuery}
           placeholder="Search songs"
-          placeholderTextColor={Brand.textMuted}
           returnKeyType="search"
           style={styles.searchInput}
           value={query}
