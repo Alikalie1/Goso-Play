@@ -1,239 +1,143 @@
-import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { Link } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
 
-import { AuthBackdrop } from '@/components/AuthBackdrop';
-import { GosoLogo } from '@/components/GosoLogo';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Brand } from '@/constants/theme';
-import { usePublicSettings } from '@/hooks/usePublicSettings';
+import { AuthButton, AuthField, AuthShell, authStyles } from '@/components/auth/AuthKit';
 import { useAuth } from '@/providers/AuthProvider';
+import { usePublicSettings } from '@/hooks/usePublicSettings';
+import { supabase, supabaseConfigError } from '@/lib/supabase';
 
-function messageFrom(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unable to authenticate. Please try again.';
-}
+const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
 
 export default function LoginScreen() {
-  const { configError, continueAsGuest, error: sessionError, signIn } = useAuth();
+  const { signIn, continueAsGuest } = useAuth();
   const { settings, error: settingsError } = usePublicSettings();
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [authError, setAuthError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
 
-  const submit = async () => {
-    if (isSubmitting) return;
-    setError(null);
-    setIsSubmitting(true);
+  async function submit() {
+    const nextErrors: typeof errors = {};
+    if (!EMAIL_PATTERN.test(email.trim())) nextErrors.email = 'Enter a valid email address.';
+    if (!password) nextErrors.password = 'Enter your password.';
+    setErrors(nextErrors);
+    setAuthError('');
+    setNotice('');
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setBusy(true);
     try {
-      await signIn(email, password);
-    } catch (authError: unknown) {
-      setError(messageFrom(authError));
+      await signIn(email.trim().toLowerCase(), password);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Unable to log in. Please try again.');
     } finally {
-      setIsSubmitting(false);
+      setBusy(false);
     }
-  };
+  }
 
-  const skipForNow = async () => {
-    setError(null);
-    setIsSubmitting(true);
+  async function resetPassword() {
+    if (!EMAIL_PATTERN.test(email.trim())) {
+      setErrors((current) => ({ ...current, email: 'Enter a valid email address first.' }));
+      return;
+    }
+    if (!supabase) {
+      setAuthError(supabaseConfigError ?? 'Password reset is unavailable right now.');
+      return;
+    }
+
+    setResetBusy(true);
+    setAuthError('');
+    setNotice('');
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      if (error) throw error;
+      setNotice('If an account exists for that email, a reset link is on its way.');
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Unable to send a reset email.');
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
+  async function skipForNow() {
+    setBusy(true);
+    setAuthError('');
     try {
       await continueAsGuest();
-      router.replace('/(tabs)/songs');
-    } catch (guestError: unknown) {
-      setError(messageFrom(guestError));
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Unable to continue as a guest.');
     } finally {
-      setIsSubmitting(false);
+      setBusy(false);
     }
-  };
+  }
 
   return (
-    <View style={styles.container}>
-      <AuthBackdrop />
-      <StatusBar style="auto" />
-      <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.keyboard}>
-          <ScrollView
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}>
-            <View style={styles.brand}>
-              <GosoLogo />
-              <Text style={styles.brandTitle}>Goso Play</Text>
-              <Text style={styles.tagline}>{settings.auth_tagline}</Text>
-            </View>
+    <AuthShell
+      big
+      title="Welcome back"
+      subtitle="Log in to sync your playlists and favorites"
+      tagline={settings.auth_tagline}>
+      <AuthField
+        label="Email"
+        value={email}
+        onChangeText={(value) => {
+          setEmail(value);
+          setErrors((current) => ({ ...current, email: undefined }));
+        }}
+        error={errors.email}
+        placeholder="name@email.com"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        textContentType="emailAddress"
+        autoComplete="email"
+      />
+      <AuthField
+        label="Password"
+        password
+        value={password}
+        onChangeText={(value) => {
+          setPassword(value);
+          setErrors((current) => ({ ...current, password: undefined }));
+        }}
+        error={errors.password}
+        placeholder="Your password"
+        textContentType="password"
+        autoComplete="current-password"
+      />
 
-            <View style={styles.card}>
-              <Text style={styles.heading}>
-                Welcome back
-              </Text>
-              <Text style={styles.description}>Sign in to pick up where you left off.</Text>
+      <Pressable
+        accessibilityRole="button"
+        disabled={resetBusy}
+        onPress={() => void resetPassword()}
+        style={{ alignSelf: 'flex-end', paddingVertical: 10 }}>
+        <Text style={authStyles.link}>
+          {resetBusy ? 'Sending reset email...' : 'Forgot password?'}
+        </Text>
+      </Pressable>
 
-              <Text style={styles.label}>Email</Text>
-              <TextInput
-                autoCapitalize="none"
-                autoComplete="email"
-                keyboardType="email-address"
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                placeholderTextColor={Brand.textMuted}
-                style={styles.input}
-                textContentType="emailAddress"
-                value={email}
-              />
+      {authError ? <Text accessibilityRole="alert" style={authStyles.error}>{authError}</Text> : null}
+      {notice ? <Text accessibilityRole="alert" style={authStyles.success}>{notice}</Text> : null}
+      {settingsError ? <Text style={authStyles.helper}>{settingsError}</Text> : null}
+      {supabaseConfigError ? <Text style={authStyles.error}>{supabaseConfigError}</Text> : null}
 
-              <Text style={styles.label}>Password</Text>
-              <TextInput
-                autoCapitalize="none"
-                autoComplete="current-password"
-                onChangeText={setPassword}
-                placeholder="Your password"
-                placeholderTextColor={Brand.textMuted}
-                secureTextEntry
-                style={styles.input}
-                textContentType="password"
-                value={password}
-                onSubmitEditing={() => void submit()}
-              />
+      <AuthButton label="Log in" onPress={() => void submit()} busy={busy} />
 
-              {(configError || sessionError || settingsError || error) && (
-                <Text accessibilityRole="alert" style={styles.error}>
-                  {error ?? configError ?? sessionError ?? `Public settings: ${settingsError}`}
-                </Text>
-              )}
-              <PrimaryButton
-                title="Log in"
-                onPress={() => void submit()}
-                loading={isSubmitting}
-                disabled={!email.trim() || !password}
-              />
-
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/(auth)/signup')}
-                style={({ pressed }) => [styles.switchMode, pressed && styles.pressed]}>
-                <Text style={styles.switchModeText}>
-                  Don't have an account? <Text style={styles.switchModeAccent}>Sign up</Text>
-                </Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                disabled={isSubmitting}
-                onPress={() => void skipForNow()}
-                style={({ pressed }) => [styles.switchMode, pressed && styles.pressed]}>
-                <Text style={styles.switchModeAccent}>Skip for now</Text>
-              </Pressable>
-            </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 18 }}>
+        <Text style={authStyles.helper}>New to Goso Play? </Text>
+        <Link href="/(auth)/signup" style={authStyles.link}>Sign up</Link>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={() => void skipForNow()}
+        style={{ alignSelf: 'center', padding: 14 }}>
+        <Text style={[authStyles.helper, { textDecorationLine: 'underline' }]}>Skip for now</Text>
+      </Pressable>
+    </AuthShell>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Brand.background,
-  },
-  safeArea: {
-    flex: 1,
-  },
-  keyboard: {
-    flex: 1,
-  },
-  content: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 36,
-  },
-  brand: {
-    alignItems: 'center',
-    marginBottom: 34,
-  },
-  brandTitle: {
-    color: Brand.text,
-    fontSize: 32,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  tagline: {
-    color: Brand.textMuted,
-    fontSize: 15,
-    marginTop: 6,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 460,
-    alignSelf: 'center',
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(33,17,59,0.92)',
-    padding: 24,
-    gap: 12,
-  },
-  heading: {
-    color: Brand.text,
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  description: {
-    color: Brand.textMuted,
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: 8,
-  },
-  label: {
-    color: Brand.text,
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  input: {
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    backgroundColor: 'rgba(20,8,46,0.72)',
-    paddingHorizontal: 15,
-    color: Brand.text,
-    fontSize: 15,
-  },
-  error: {
-    color: Brand.danger,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  switchMode: {
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  pressed: {
-    opacity: 0.72,
-  },
-  switchModeText: {
-    color: Brand.textMuted,
-    fontSize: 14,
-  },
-  switchModeAccent: {
-    color: '#D8B4FE',
-    fontWeight: '700',
-  },
-});

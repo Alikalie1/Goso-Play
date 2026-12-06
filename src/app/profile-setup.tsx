@@ -16,7 +16,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Brand } from '@/constants/theme';
 import { useAuth, type Gender } from '@/providers/AuthProvider';
-import { useAppTheme, type ThemeMode } from '@/providers/ThemeProvider';
 import { getMyProfile, updateMyProfile } from '@/lib/cloud';
 import {
   getProfileAvatarUri,
@@ -31,12 +30,9 @@ const GENDERS: { value: Gender; label: string }[] = [
   { value: 'prefer_not_to_say', label: 'Prefer not to say' },
 ];
 
-const THEME_MODES: ThemeMode[] = ['dark', 'light', 'system'];
-
 export default function ProfileSetupScreen() {
   const { isGuest, session } = useAuth();
   const router = useRouter();
-  const { mode, setMode } = useAppTheme();
   const userId = session?.user.id;
   const [name, setName] = useState('');
   const [gender, setGender] = useState<Gender | null>(null);
@@ -110,7 +106,6 @@ export default function ProfileSetupScreen() {
 
       await updateMyProfile(cleanName, gender);
       if (photoUri) await saveProfileAvatarUri(userId, photoUri);
-      await setMode(mode);
       await markProfileSetupComplete(userId);
       router.replace('/(tabs)/songs');
     } catch (saveError: unknown) {
@@ -143,7 +138,9 @@ export default function ProfileSetupScreen() {
         keyboardShouldPersistTaps="handled">
         <Text style={styles.eyebrow}>WELCOME TO GOSO PLAY</Text>
         <Text style={styles.title}>Set up your profile</Text>
-        <Text style={styles.subtitle}>Add a photo and personalize your listening experience.</Text>
+        <Text style={styles.subtitle}>
+          Add a photo and personalize your listening experience. Change your theme anytime in Profile.
+        </Text>
 
         <View style={styles.avatarWrap}>
           <Pressable
@@ -212,30 +209,6 @@ export default function ProfileSetupScreen() {
             </View>
             {genderError && <Text accessibilityRole="alert" style={styles.error}>{genderError}</Text>}
 
-            <Text style={styles.label}>Appearance</Text>
-            <View style={styles.themeChoices}>
-              {THEME_MODES.map((themeMode) => {
-                const selected = mode === themeMode;
-                return (
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    key={themeMode}
-                    onPress={() => void setMode(themeMode).catch((themeError: unknown) => {
-                      setError(
-                        themeError instanceof Error
-                          ? themeError.message
-                          : 'Unable to save your appearance setting.',
-                      );
-                    })}
-                    style={[styles.themeChoice, selected && styles.selectedThemeChoice]}>
-                    <Text style={[styles.themeText, selected && styles.selectedThemeText]}>
-                      {themeMode.charAt(0).toUpperCase()}{themeMode.slice(1)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
           </>
         )}
 
@@ -382,28 +355,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   selectedChoiceText: {
-    color: '#FFFFFF',
-  },
-  themeChoices: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  themeChoice: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: Brand.surfaceRaised,
-  },
-  selectedThemeChoice: {
-    backgroundColor: Brand.violet,
-  },
-  themeText: {
-    color: Brand.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  selectedThemeText: {
     color: '#FFFFFF',
   },
   loading: {

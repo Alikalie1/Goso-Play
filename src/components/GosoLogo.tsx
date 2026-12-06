@@ -1,20 +1,27 @@
-import { Image } from 'expo-image';
-import { StyleSheet } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
-export function GosoLogo() {
+export function GosoLogo({ size = 84 }: { size?: number }) {
   return (
-    <Image
-      source={require('@/assets/images/goso-play-logo.svg')}
-      contentFit="contain"
+    <Svg
       accessibilityLabel="Goso Play logo"
-      style={styles.logo}
-    />
+      width={size}
+      height={size}
+      viewBox="180 180 664 664">
+      <Path
+        d="M710 314 A280 280 0 1 0 792 512 L665 512"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth={72}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M448 410 L448 614 L592 512 Z"
+        fill="#FBBF24"
+        stroke="#FBBF24"
+        strokeWidth={30}
+        strokeLinejoin="round"
+      />
+    </Svg>
   );
 }
-
-const styles = StyleSheet.create({
-  logo: {
-    width: 84,
-    height: 84,
-  },
-});
