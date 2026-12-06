@@ -1,15 +1,18 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CoverArt } from '@/components/CoverArt';
 import { usePlayer } from '@/components/PlayerProvider';
 import { ScreenNavigation } from '@/components/ScreenNavigation';
 import { Brand } from '@/constants/theme';
+import { ensureTrack, getFavorites, toggleFavorite } from '@/lib/cloud';
+import { requireAccount } from '@/lib/requireAccount';
+import { useAuth } from '@/providers/AuthProvider';
 import { useLibraryPermission } from '@/providers/LibraryPermissionProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
 
@@ -43,25 +46,107 @@ function MusicBackdrop({ isDark }: { isDark: boolean }) {
 export default function NowPlayingScreen() {
   const router = useRouter();
   const { hasAccess } = useLibraryPermission();
+  const { isGuest, session } = useAuth();
+  const sessionUserId = session?.user.id;
   const { colorScheme } = useAppTheme();
   const isDark = colorScheme === 'dark';
   const {
     currentTrack,
+    currentIndex,
+    queue,
     status,
     isPlaying,
     shuffle,
     repeatMode,
+    sleepTimerMinutes,
     error,
     togglePlayback,
     next,
     previous,
+    playFrom,
     seekTo,
+    setSleepTimer,
     toggleShuffle,
     cycleRepeat,
   } = usePlayer();
   const [seekWidth, setSeekWidth] = useState(1);
+  const [favoriteState, setFavoriteState] = useState<{
+    trackKey: string;
+    isFavorite: boolean;
+  } | null>(null);
+  const [favoriteError, setFavoriteError] = useState<string | null>(null);
+  const [favoriteLoading, setFavoriteLoading] = useState(false);
+  const [queueVisible, setQueueVisible] = useState(false);
+  const [sleepTimerVisible, setSleepTimerVisible] = useState(false);
+  const trackKey = currentTrack?.track_key;
   const duration = status.duration || (currentTrack?.durationMs ?? 0) / 1000;
   const progress = duration > 0 ? Math.min(status.currentTime / duration, 1) : 0;
+  const isFavorite = Boolean(
+    session
+      && !isGuest
+      && currentTrack
+      && favoriteState?.trackKey === currentTrack.track_key
+      && favoriteState.isFavorite,
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!trackKey || !sessionUserId || isGuest) return undefined;
+      let active = true;
+      void getFavorites()
+        .then((favorites) => {
+          if (active) {
+            setFavoriteState({
+              trackKey,
+              isFavorite: favorites.some((favorite) => favorite.track_key === trackKey),
+            });
+          }
+        })
+        .catch((favoriteLoadError: unknown) => {
+          if (active) {
+            setFavoriteError(
+              favoriteLoadError instanceof Error
+                ? favoriteLoadError.message
+                : 'Unable to load this favorite.',
+            );
+          }
+        });
+      return () => {
+        active = false;
+      };
+    }, [isGuest, sessionUserId, trackKey]),
+  );
+
+  const handleFavorite = async () => {
+    if (!currentTrack) return;
+    if (!session || isGuest) {
+      requireAccount(isGuest, 'favorites');
+      return;
+    }
+    const track = currentTrack;
+    const wasFavorite = isFavorite;
+    setFavoriteState({ trackKey: track.track_key, isFavorite: !wasFavorite });
+    setFavoriteError(null);
+    setFavoriteLoading(true);
+    try {
+      const trackId = await ensureTrack({
+        filename: track.filename,
+        title: track.title,
+        durationMs: track.durationMs,
+        mediaType: 'audio',
+      });
+      await toggleFavorite(trackId, wasFavorite);
+    } catch (favoriteSaveError: unknown) {
+      setFavoriteState({ trackKey: track.track_key, isFavorite: wasFavorite });
+      setFavoriteError(
+        favoriteSaveError instanceof Error
+          ? favoriteSaveError.message
+          : 'Unable to update this favorite.',
+      );
+    } finally {
+      setFavoriteLoading(false);
+    }
+  };
 
   if (!hasAccess) {
     return (
@@ -112,8 +197,27 @@ export default function NowPlayingScreen() {
           accessibilityLabel={`${currentTrack.title} cover`}
         />
         <View style={styles.trackInfo}>
-          <Text numberOfLines={1} style={styles.trackTitle}>{currentTrack.title}</Text>
-          <Text style={styles.artist}>Goso Play</Text>
+          <View style={styles.trackCopy}>
+            <Text numberOfLines={1} style={styles.trackTitle}>{currentTrack.title}</Text>
+            <Text style={styles.artist}>Unknown artist</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+            accessibilityState={{ selected: isFavorite, disabled: favoriteLoading }}
+            disabled={favoriteLoading}
+            onPress={() => void handleFavorite()}
+            style={({ pressed }) => [styles.favoriteButton, pressed && styles.pressed]}>
+            <SymbolView
+              name={{
+                ios: isFavorite ? 'heart.fill' : 'heart',
+                android: isFavorite ? 'favorite' : 'favorite_border',
+                web: isFavorite ? 'favorite' : 'favorite_border',
+              }}
+              size={24}
+              tintColor={isFavorite ? Brand.pink : Brand.textMuted}
+            />
+          </Pressable>
         </View>
 
         <Pressable
@@ -146,6 +250,9 @@ export default function NowPlayingScreen() {
         </View>
 
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        {favoriteError && (
+          <Text accessibilityRole="alert" style={styles.error}>{favoriteError}</Text>
+        )}
         {!status.isLoaded && !error && (
           <Text style={styles.loading}>{status.isBuffering ? 'Buffering…' : 'Loading track…'}</Text>
         )}
@@ -212,7 +319,102 @@ export default function NowPlayingScreen() {
             {repeatMode === 'one' && <Text style={styles.repeatOne}>1</Text>}
           </Pressable>
         </View>
+
+        <View style={styles.quickActions}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/(tabs)/equalizer')}
+            style={({ pressed }) => [styles.quickAction, pressed && styles.pressed]}>
+            <Text style={styles.quickActionText}>Equalizer</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setSleepTimerVisible(true)}
+            style={({ pressed }) => [styles.quickAction, pressed && styles.pressed]}>
+            <Text style={styles.quickActionText}>
+              {sleepTimerMinutes ? `Sleep · ${sleepTimerMinutes}m` : 'Sleep timer'}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setQueueVisible(true)}
+            style={({ pressed }) => [styles.quickAction, pressed && styles.pressed]}>
+            <Text style={styles.quickActionText}>Queue</Text>
+          </Pressable>
+        </View>
       </View>
+
+      <Modal
+        animationType="slide"
+        onRequestClose={() => setSleepTimerVisible(false)}
+        transparent
+        visible={sleepTimerVisible}>
+        <Pressable style={styles.modalScrim} onPress={() => setSleepTimerVisible(false)} />
+        <View style={styles.modalSheet}>
+          <Text style={styles.modalTitle}>Sleep timer</Text>
+          <Text style={styles.modalDescription}>Pause playback after the selected time.</Text>
+          <View style={styles.timerOptions}>
+            {[15, 30, 45, 60].map((minutes) => (
+              <Pressable
+                accessibilityRole="button"
+                key={minutes}
+                onPress={() => {
+                  setSleepTimer(minutes);
+                  setSleepTimerVisible(false);
+                }}
+                style={styles.timerOption}>
+                <Text style={styles.timerOptionText}>{minutes} minutes</Text>
+              </Pressable>
+            ))}
+          </View>
+          {sleepTimerMinutes !== null && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setSleepTimer(null);
+                setSleepTimerVisible(false);
+              }}
+              style={styles.cancelTimer}>
+              <Text style={styles.cancelTimerText}>Cancel sleep timer</Text>
+            </Pressable>
+          )}
+        </View>
+      </Modal>
+
+      <Modal
+        animationType="slide"
+        onRequestClose={() => setQueueVisible(false)}
+        transparent
+        visible={queueVisible}>
+        <Pressable style={styles.modalScrim} onPress={() => setQueueVisible(false)} />
+        <View style={styles.modalSheet}>
+          <Text style={styles.modalTitle}>Queue</Text>
+          <ScrollView style={styles.queueList}>
+            {queue.map((track, index) => (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: index === currentIndex }}
+                key={`${track.track_key}-${index}`}
+                onPress={() => {
+                  void playFrom(queue, index);
+                  setQueueVisible(false);
+                }}
+                style={[
+                  styles.queueItem,
+                  index === currentIndex && styles.queueItemActive,
+                ]}>
+                <View style={styles.queueCopy}>
+                  <Text numberOfLines={1} style={styles.queueTitle}>{track.title}</Text>
+                  <Text numberOfLines={1} style={styles.queueSubtitle}>Unknown artist</Text>
+                </View>
+                {index === currentIndex && (
+                  <Text style={styles.queueNowPlaying}>NOW PLAYING</Text>
+                )}
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -240,8 +442,14 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
   trackInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 7,
     marginBottom: 26,
+  },
+  trackCopy: {
+    flex: 1,
+    gap: 7,
   },
   trackTitle: {
     color: Brand.text,
@@ -251,6 +459,12 @@ const styles = StyleSheet.create({
   artist: {
     color: Brand.textMuted,
     fontSize: 15,
+  },
+  favoriteButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   seekTrack: {
     height: 20,
@@ -297,6 +511,108 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 28,
+  },
+  quickActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 16,
+  },
+  quickAction: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 11,
+    borderRadius: 14,
+    backgroundColor: Brand.surfaceRaised,
+  },
+  quickActionText: {
+    color: Brand.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  modalScrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  modalSheet: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    left: 0,
+    maxHeight: '75%',
+    paddingHorizontal: 22,
+    paddingTop: 22,
+    paddingBottom: 34,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    backgroundColor: Brand.surface,
+  },
+  modalTitle: {
+    color: Brand.text,
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  modalDescription: {
+    color: Brand.textMuted,
+    fontSize: 13,
+    marginTop: 6,
+  },
+  timerOptions: {
+    gap: 8,
+    marginTop: 18,
+  },
+  timerOption: {
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderRadius: 13,
+    backgroundColor: Brand.surfaceRaised,
+  },
+  timerOptionText: {
+    color: Brand.text,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  cancelTimer: {
+    alignSelf: 'center',
+    padding: 14,
+    marginTop: 6,
+  },
+  cancelTimerText: {
+    color: Brand.pink,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  queueList: {
+    marginTop: 14,
+  },
+  queueItem: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+  },
+  queueItemActive: {
+    backgroundColor: Brand.surfaceRaised,
+  },
+  queueCopy: {
+    flex: 1,
+    gap: 4,
+  },
+  queueTitle: {
+    color: Brand.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  queueSubtitle: {
+    color: Brand.textMuted,
+    fontSize: 12,
+  },
+  queueNowPlaying: {
+    color: Brand.gold,
+    fontSize: 9,
+    fontWeight: '800',
   },
   sideControl: {
     width: 38,

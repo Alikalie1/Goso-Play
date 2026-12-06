@@ -5,10 +5,23 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { usePlayer } from '@/components/PlayerProvider';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import {
+  EQ_PRESETS,
+  EqualizerPanel,
+  type EqualizerValue,
+} from '@/components/EqualizerPanel';
 import { Brand } from '@/constants/theme';
-import { deleteEqPreset, getEqPresets, saveEqPreset, type EqPreset } from '@/lib/cloud';
+import {
+  deleteEqPreset,
+  getEqPresets,
+  getSettings,
+  saveEqPreset,
+  saveSettings,
+  type EqPreset,
+} from '@/lib/cloud';
 import { requireAccount } from '@/lib/requireAccount';
 import { useAuth } from '@/providers/AuthProvider';
+import { useAppTheme } from '@/providers/ThemeProvider';
 
 const VOLUME_PRESETS = [
   { label: 'Quiet', value: 0.25 },
@@ -18,40 +31,64 @@ const VOLUME_PRESETS = [
 
 const VOLUME_STEP = 0.05;
 
-function isNumberArray(value: unknown): value is number[] {
+function validGains(value: unknown): value is number[] {
   return Array.isArray(value)
+    && value.length === 5
     && value.every((band: unknown) => typeof band === 'number' && Number.isFinite(band));
 }
 
 export default function EqualizerScreen() {
   const { currentTrack, error, setVolume, volume } = usePlayer();
   const { isGuest, session } = useAuth();
+  const { colorScheme } = useAppTheme();
   const userId = session?.user.id;
   const [sliderWidth, setSliderWidth] = useState(1);
   const [presets, setPresets] = useState<EqPreset[]>([]);
   const [presetName, setPresetName] = useState('');
-  const [bandsJson, setBandsJson] = useState('[]');
-  const [bassBoost, setBassBoost] = useState('0');
-  const [isLoadingPresets, setIsLoadingPresets] = useState(false);
+  const [activePreset, setActivePreset] = useState('Flat');
+  const [eqValue, setEqValue] = useState<EqualizerValue>({
+    enabled: true,
+    gains: [0, 0, 0, 0, 0],
+    bass: 30,
+  });
+  const [presetsLoadedForUserId, setPresetsLoadedForUserId] = useState<string | null>(null);
   const [isSavingPreset, setIsSavingPreset] = useState(false);
   const [deletePresetId, setDeletePresetId] = useState<string | null>(null);
   const [presetError, setPresetError] = useState<string | null>(null);
   const [presetMessage, setPresetMessage] = useState<string | null>(null);
   const volumePercent = Math.round(volume * 100);
+  const isLoadingPresets = Boolean(userId && !isGuest && presetsLoadedForUserId !== userId);
 
   useEffect(() => {
     let active = true;
     if (!userId || isGuest) {
-      setPresets([]);
       return () => {
         active = false;
       };
     }
-    setIsLoadingPresets(true);
-    void getEqPresets()
-      .then((nextPresets) => {
+    void Promise.all([getEqPresets(), getSettings()])
+      .then(([nextPresets, settings]) => {
         if (active) {
           setPresets(nextPresets);
+          const currentPreset = settings?.active_eq_preset ?? 'Flat';
+          const selected = nextPresets.find((preset) => preset.name === currentPreset);
+          const gains = selected && validGains(selected.bands)
+            ? selected.bands
+            : EQ_PRESETS[currentPreset];
+          if (gains) {
+            setActivePreset(currentPreset);
+            setEqValue((current) => ({
+              ...current,
+              gains: gains.map((gain) => Math.max(-12, Math.min(12, gain))),
+              bass: selected
+                ? Math.max(0, Math.min(100, selected.bass_boost / 10))
+                : currentPreset === 'Bass'
+                  ? 72
+                  : 30,
+            }));
+          } else {
+            setActivePreset('Flat');
+          }
           setPresetError(null);
         }
       })
@@ -63,7 +100,7 @@ export default function EqualizerScreen() {
         }
       })
       .finally(() => {
-        if (active) setIsLoadingPresets(false);
+        if (active) setPresetsLoadedForUserId(userId);
       });
     return () => {
       active = false;
@@ -72,36 +109,58 @@ export default function EqualizerScreen() {
 
   const adjustVolume = (amount: number) => setVolume(volume + amount);
 
+  const saveActivePreset = async (name: string) => {
+    if (!userId || isGuest || name === 'Custom') return;
+    try {
+      await saveSettings({ active_eq_preset: name });
+      setPresetError(null);
+    } catch (saveError: unknown) {
+      setPresetError(
+        saveError instanceof Error ? saveError.message : 'Unable to save the active preset.',
+      );
+    }
+  };
+
+  const handlePresetChange = (name: string) => {
+    setActivePreset(name);
+    void saveActivePreset(name);
+  };
+
+  const applySavedPreset = async (preset: EqPreset) => {
+    if (!validGains(preset.bands)) {
+      setPresetError(`The saved preset "${preset.name}" has invalid band values.`);
+      return;
+    }
+    setEqValue((current) => ({
+      ...current,
+      gains: preset.bands.map((gain) => Math.max(-12, Math.min(12, gain))),
+      bass: Math.max(0, Math.min(100, preset.bass_boost / 10)),
+    }));
+    handlePresetChange(preset.name);
+  };
+
   const createPreset = async () => {
     if (!userId || isGuest) {
       requireAccount(isGuest, 'saved equalizer presets');
       return;
     }
-    let bands: unknown;
-    try {
-      bands = JSON.parse(bandsJson);
-    } catch {
-      setPresetError('Bands must be a JSON array of numbers.');
-      return;
-    }
-    const parsedBassBoost = Number(bassBoost);
-    if (
-      !presetName.trim()
-      || !isNumberArray(bands)
-      || !Number.isFinite(parsedBassBoost)
-    ) {
-      setPresetError('Enter a preset name, a JSON array of numbers, and a valid bass boost value.');
+    if (!presetName.trim()) {
+      setPresetError('Enter a name for this preset.');
       return;
     }
     setIsSavingPreset(true);
     setPresetError(null);
     setPresetMessage(null);
     try {
-      const preset = await saveEqPreset(presetName, bands, parsedBassBoost);
+      const preset = await saveEqPreset(
+        presetName,
+        eqValue.gains,
+        Math.round(eqValue.bass * 10),
+      );
       setPresets((current) => [...current, preset]);
+      setActivePreset(preset.name);
+      await saveSettings({ active_eq_preset: preset.name });
       setPresetName('');
-      setBandsJson('[]');
-      setBassBoost('0');
       setPresetMessage('Preset saved to your account.');
     } catch (saveError: unknown) {
       setPresetError(saveError instanceof Error ? saveError.message : 'Unable to save preset.');
@@ -132,10 +191,18 @@ export default function EqualizerScreen() {
           <Text style={styles.eyebrow}>GOSO PLAY</Text>
           <Text style={styles.title}>Equalizer</Text>
           <Text style={styles.description}>
-            Control audio playback volume. Frequency-band equalizer effects require a native
-            development build and are not available in Expo Go.
+            Shape your sound with five adjustable bands. These controls are visual for now and
+            do not change playback audio.
           </Text>
         </View>
+
+        <EqualizerPanel
+          theme={colorScheme}
+          value={eqValue}
+          preset={activePreset}
+          onChange={setEqValue}
+          onPresetChange={handlePresetChange}
+        />
 
         <View style={styles.card}>
           <View style={styles.cardHeading}>
@@ -248,8 +315,8 @@ export default function EqualizerScreen() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Saved EQ presets</Text>
           <Text style={styles.note}>
-            Presets sync to your Supabase account. Expo Go cannot apply frequency-band EQ, so these
-            are saved for a future native audio engine and do not alter playback here.
+            Presets sync to your Supabase account. The active preset and bass boost are saved with
+            your settings.
           </Text>
           {!userId || isGuest ? (
             <PrimaryButton
@@ -268,35 +335,44 @@ export default function EqualizerScreen() {
                     <View style={styles.trackDetails}>
                       <Text style={styles.presetLabel}>{preset.name}</Text>
                       <Text style={styles.secondaryText}>
-                        Bands: {JSON.stringify(preset.bands)} · Bass: {preset.bass_boost}
+                        {preset.bands.join(' · ')} dB · Bass {Math.round(preset.bass_boost / 10)}%
                       </Text>
                     </View>
-                    {deletePresetId === preset.id ? (
-                      <View style={styles.presetActions}>
-                        <Pressable
-                          accessibilityRole="button"
-                          disabled={isSavingPreset}
-                          onPress={() => void removePreset(preset.id)}
-                          style={({ pressed }) => [styles.deleteAction, pressed && styles.pressed]}>
-                          <Text style={styles.deleteText}>Confirm</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => setDeletePresetId(null)}
-                          style={({ pressed }) => [styles.deleteAction, pressed && styles.pressed]}>
-                          <Text style={styles.secondaryText}>Cancel</Text>
-                        </Pressable>
-                      </View>
-                    ) : (
+                    <View style={styles.presetActions}>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Delete ${preset.name}`}
-                        disabled={isSavingPreset}
-                        onPress={() => setDeletePresetId(preset.id)}
+                        accessibilityLabel={`Apply ${preset.name} preset`}
+                        onPress={() => void applySavedPreset(preset)}
                         style={({ pressed }) => [styles.deleteAction, pressed && styles.pressed]}>
-                        <Text style={styles.deleteText}>Delete</Text>
+                        <Text style={styles.applyText}>Apply</Text>
                       </Pressable>
-                    )}
+                      {deletePresetId === preset.id ? (
+                        <>
+                          <Pressable
+                            accessibilityRole="button"
+                            disabled={isSavingPreset}
+                            onPress={() => void removePreset(preset.id)}
+                            style={({ pressed }) => [styles.deleteAction, pressed && styles.pressed]}>
+                            <Text style={styles.deleteText}>Confirm</Text>
+                          </Pressable>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => setDeletePresetId(null)}
+                            style={({ pressed }) => [styles.deleteAction, pressed && styles.pressed]}>
+                            <Text style={styles.secondaryText}>Cancel</Text>
+                          </Pressable>
+                        </>
+                      ) : (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Delete ${preset.name}`}
+                          disabled={isSavingPreset}
+                          onPress={() => setDeletePresetId(preset.id)}
+                          style={({ pressed }) => [styles.deleteAction, pressed && styles.pressed]}>
+                          <Text style={styles.deleteText}>Delete</Text>
+                        </Pressable>
+                      )}
+                    </View>
                   </View>
                 ))
               )}
@@ -306,22 +382,6 @@ export default function EqualizerScreen() {
                 placeholderTextColor={Brand.textMuted}
                 style={styles.input}
                 value={presetName}
-              />
-              <TextInput
-                autoCapitalize="none"
-                onChangeText={setBandsJson}
-                placeholder="Bands as JSON, e.g. [-2, 0, 1, 0, 2]"
-                placeholderTextColor={Brand.textMuted}
-                style={styles.input}
-                value={bandsJson}
-              />
-              <TextInput
-                keyboardType="decimal-pad"
-                onChangeText={setBassBoost}
-                placeholder="Bass boost"
-                placeholderTextColor={Brand.textMuted}
-                style={styles.input}
-                value={bassBoost}
               />
               <PrimaryButton
                 title="Save EQ preset"
@@ -490,6 +550,11 @@ const styles = StyleSheet.create({
   },
   deleteText: {
     color: Brand.danger,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  applyText: {
+    color: Brand.violet,
     fontSize: 12,
     fontWeight: '700',
   },

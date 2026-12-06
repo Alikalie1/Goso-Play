@@ -8,7 +8,10 @@ import { Brand } from '@/constants/theme';
 
 export function MiniPlayer() {
   const router = useRouter();
-  const { currentTrack, isPlaying, togglePlayback, next } = usePlayer();
+  const { currentTrack, isPlaying, next, status, togglePlayback } = usePlayer();
+  const progress = status.duration > 0
+    ? Math.min(1, Math.max(0, status.currentTime / status.duration))
+    : 0;
 
   if (!currentTrack) return null;
 
@@ -51,6 +54,9 @@ export function MiniPlayer() {
           tintColor={Brand.text}
         />
       </Pressable>
+      <View style={styles.progressTrack}>
+        <View style={[styles.progress, { width: `${progress * 100}%` }]} />
+      </View>
     </View>
   );
 }
@@ -67,6 +73,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.12)',
     backgroundColor: Brand.surfaceRaised,
+    overflow: 'hidden',
   },
   track: {
     flex: 1,
@@ -101,5 +108,17 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.72,
+  },
+  progressTrack: {
+    position: 'absolute',
+    right: 12,
+    bottom: 0,
+    left: 12,
+    height: 2,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  progress: {
+    height: 2,
+    backgroundColor: Brand.gold,
   },
 });

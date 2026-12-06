@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
@@ -24,6 +25,7 @@ import {
 } from '@/lib/cloud';
 import { useAdminAccess } from '@/hooks/useAdminAccess';
 import { requireAccount } from '@/lib/requireAccount';
+import { getProfileAvatarUri } from '@/lib/profileSetup';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppTheme, type ThemeMode } from '@/providers/ThemeProvider';
 
@@ -46,6 +48,7 @@ export default function ProfileScreen() {
   const [error, setError] = useState<string | null>(null);
   const [themeSaveError, setThemeSaveError] = useState<string | null>(null);
   const [profile, setProfile] = useState<CloudProfile | null>(null);
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const [fullName, setFullName] = useState('');
   const [gender, setGender] = useState<ProfileGender>('prefer_not_to_say');
   const [recentlyPlayed, setRecentlyPlayed] = useState<CloudHistoryItem[]>([]);
@@ -53,15 +56,23 @@ export default function ProfileScreen() {
   const [profileError, setProfileError] = useState<string | null>(null);
 
   const loadCloudProfile = useCallback(async () => {
-    if (isGuest || !userId) return;
+    if (isGuest || !userId) {
+      setAvatarUri(null);
+      return;
+    }
     setIsLoadingCloudProfile(true);
     setProfileError(null);
     try {
-      const [nextProfile, history] = await Promise.all([getMyProfile(), getRecentlyPlayed()]);
+      const [nextProfile, history, nextAvatarUri] = await Promise.all([
+        getMyProfile(),
+        getRecentlyPlayed(),
+        getProfileAvatarUri(userId),
+      ]);
       if (!nextProfile) {
         throw new Error('No profile row exists for this account. Apply the Supabase schema and retry.');
       }
       setProfile(nextProfile);
+      setAvatarUri(nextAvatarUri);
       setFullName(nextProfile.full_name);
       setGender(nextProfile.gender ?? 'prefer_not_to_say');
       setRecentlyPlayed(history);
@@ -134,9 +145,13 @@ export default function ProfileScreen() {
         <Text style={styles.title}>Profile &amp; settings</Text>
         <View style={styles.profileCard}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(profile?.full_name || session?.user.email || 'G').trim().charAt(0).toUpperCase()}
-            </Text>
+            {avatarUri ? (
+              <Image source={{ uri: avatarUri }} contentFit="cover" style={styles.avatarImage} />
+            ) : (
+              <Text style={styles.avatarText}>
+                {(profile?.full_name || session?.user.email || 'G').trim().charAt(0).toUpperCase()}
+              </Text>
+            )}
           </View>
           <Text style={styles.accountName}>
             {isGuest ? 'Guest profile' : profile?.full_name || session?.user.email || 'Your account'}
@@ -352,8 +367,13 @@ const styles = StyleSheet.create({
     height: 64,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     borderRadius: 32,
     backgroundColor: Brand.surfaceRaised,
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
   },
   avatarText: {
     color: Brand.text,

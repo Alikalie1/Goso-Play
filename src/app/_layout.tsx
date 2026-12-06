@@ -21,6 +21,7 @@ import {
   LibraryPermissionProvider,
   useLibraryPermission,
 } from '@/providers/LibraryPermissionProvider';
+import { hasCompletedProfileSetup } from '@/lib/profileSetup';
 
 void SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
   console.error('Could not keep the native splash screen visible during startup.', error);
@@ -33,6 +34,33 @@ function RootNavigator() {
   const segments = useSegments();
   const router = useRouter();
   const currentGroup = segments[0];
+  const [profileSetupComplete, setProfileSetupComplete] = useState(false);
+  const [profileSetupCheckKey, setProfileSetupCheckKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+
+    let active = true;
+    const checkKey = `${session.user.id}:${currentGroup ?? ''}`;
+    void hasCompletedProfileSetup(session.user.id)
+      .then((complete) => {
+        if (active) {
+          setProfileSetupComplete(complete);
+          setProfileSetupCheckKey(checkKey);
+        }
+      })
+      .catch((storageError: unknown) => {
+        console.error('Could not check profile setup status.', storageError);
+        if (active) {
+          setProfileSetupComplete(false);
+          setProfileSetupCheckKey(checkKey);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [currentGroup, session]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -48,14 +76,31 @@ function RootNavigator() {
     if (isLoading) return;
     const inAuthGroup = currentGroup === '(auth)';
     const inPermissionScreen = currentGroup === 'permissions';
+    const inProfileSetup = currentGroup === 'profile-setup';
     const hasIdentity = Boolean(session) || isGuest;
     if (!hasIdentity && !inAuthGroup) {
       router.replace('/(auth)/signup');
       return;
     }
-    if (!hasIdentity || (inAuthGroup && isGuest) || isPermissionLoading) return;
-    if (session && inAuthGroup) {
-      router.replace('/(tabs)/songs');
+    if (!hasIdentity || isPermissionLoading) return;
+    if (isGuest) {
+      if (inProfileSetup) router.replace('/(tabs)/songs');
+      return;
+    }
+    if (!session) return;
+
+    const checkKey = `${session.user.id}:${currentGroup ?? ''}`;
+    if (profileSetupCheckKey !== checkKey) return;
+    if (!profileSetupComplete) {
+      if (!inProfileSetup) router.replace('/profile-setup');
+      return;
+    }
+    if (inProfileSetup) {
+      router.replace(hasAccess ? '/(tabs)/songs' : '/permissions');
+      return;
+    }
+    if (inAuthGroup) {
+      router.replace(hasAccess ? '/(tabs)/songs' : '/permissions');
       return;
     }
     if (!hasAccess && !inPermissionScreen) {
@@ -63,7 +108,17 @@ function RootNavigator() {
     } else if (hasAccess && (inAuthGroup || inPermissionScreen || !currentGroup)) {
       router.replace('/(tabs)/songs');
     }
-  }, [currentGroup, hasAccess, isGuest, isLoading, isPermissionLoading, router, session]);
+  }, [
+    currentGroup,
+    hasAccess,
+    isGuest,
+    isLoading,
+    isPermissionLoading,
+    profileSetupCheckKey,
+    profileSetupComplete,
+    router,
+    session,
+  ]);
 
   return (
     <NavigationThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>

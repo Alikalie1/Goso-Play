@@ -43,6 +43,7 @@ export type UserSettings = {
   volume: number;
   shuffle: boolean;
   repeat_mode: 'off' | 'all' | 'one';
+  active_eq_preset: string | null;
 };
 
 export type EqPreset = {
@@ -235,14 +236,18 @@ export async function getPlaylistTracks(playlistId: string): Promise<CloudPlayli
 }
 
 export async function addToPlaylist(playlistId: string, trackId: string): Promise<void> {
-  const { count, error: countError } = await client()
+  const { data: lastItem, error: positionError } = await client()
     .from('playlist_items')
-    .select('id', { count: 'exact', head: true })
-    .eq('playlist_id', playlistId);
-  throwOnError(countError);
+    .select('position')
+    .eq('playlist_id', playlistId)
+    .order('position', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  throwOnError(positionError);
+  const position = (lastItem?.position ?? -1) + 1;
   const { error } = await client()
     .from('playlist_items')
-    .insert({ playlist_id: playlistId, track_id: trackId, position: count ?? 0 });
+    .insert({ playlist_id: playlistId, track_id: trackId, position });
   throwOnError(error);
 }
 
@@ -255,6 +260,23 @@ export async function removeFromPlaylist(itemId: string): Promise<void> {
     .maybeSingle();
   throwOnError(error);
   if (!data) throw new Error('Playlist track was not found or you do not have permission to remove it.');
+}
+
+export async function updatePlaylistPositions(
+  items: { id: string; position: number }[],
+): Promise<void> {
+  await Promise.all(
+    items.map(async ({ id, position }) => {
+      const { data, error } = await client()
+        .from('playlist_items')
+        .update({ position })
+        .eq('id', id)
+        .select('id')
+        .maybeSingle();
+      throwOnError(error);
+      if (!data) throw new Error('A playlist track could not be reordered.');
+    }),
+  );
 }
 
 export async function logPlay(trackId: string, listenedMs: number): Promise<void> {
@@ -282,7 +304,7 @@ export async function getSettings(): Promise<UserSettings | null> {
   const userId = await currentUserId();
   const { data, error } = await client()
     .from('user_settings')
-    .select('user_id,volume,shuffle,repeat_mode')
+    .select('user_id,volume,shuffle,repeat_mode,active_eq_preset')
     .eq('user_id', userId)
     .maybeSingle();
   throwOnError(error);

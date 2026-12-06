@@ -29,6 +29,7 @@ type PlayerContextValue = {
   isPlaying: boolean;
   shuffle: boolean;
   repeatMode: RepeatMode;
+  sleepTimerMinutes: number | null;
   volume: number;
   error: string | null;
   playFrom: (tracks: LocalTrack[], index: number) => Promise<void>;
@@ -38,6 +39,7 @@ type PlayerContextValue = {
   seekTo: (seconds: number) => Promise<void>;
   toggleShuffle: () => void;
   cycleRepeat: () => void;
+  setSleepTimer: (minutes: number | null) => void;
   setVolume: (volume: number) => void;
 };
 
@@ -69,6 +71,7 @@ const SERVER_PLAYER_VALUE: PlayerContextValue = {
   isPlaying: false,
   shuffle: false,
   repeatMode: 'off',
+  sleepTimerMinutes: null,
   volume: 1,
   error: null,
   playFrom: async () => {},
@@ -78,6 +81,7 @@ const SERVER_PLAYER_VALUE: PlayerContextValue = {
   seekTo: async () => {},
   toggleShuffle: () => {},
   cycleRepeat: () => {},
+  setSleepTimer: () => {},
   setVolume: () => {},
 };
 
@@ -108,10 +112,12 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const [currentIndex, setCurrentIndex] = useState(-1);
   const [shuffle, setShuffle] = useState(false);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
+  const [sleepTimerMinutes, setSleepTimerMinutes] = useState<number | null>(null);
   const [volume, setVolumeState] = useState(player.volume);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [cloudError, setCloudError] = useState<string | null>(null);
   const audioMode = useRef<Promise<void>>(Promise.resolve());
+  const sleepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finishHandled = useRef(false);
   const cloudPlayRef = useRef<{
     trackId: Promise<string>;
@@ -326,6 +332,41 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
     persistSettings({ repeat_mode: nextMode });
   }, [persistSettings, repeatMode]);
 
+  const setSleepTimer = useCallback(
+    (minutes: number | null) => {
+      if (sleepTimer.current) clearTimeout(sleepTimer.current);
+      sleepTimer.current = null;
+      if (minutes === null) {
+        setSleepTimerMinutes(null);
+        return;
+      }
+      if (!Number.isFinite(minutes) || minutes < 1) {
+        setSleepTimerMinutes(null);
+        setOperationError('Sleep timer duration must be at least one minute.');
+        return;
+      }
+      setOperationError(null);
+      setSleepTimerMinutes(minutes);
+      sleepTimer.current = setTimeout(() => {
+        sleepTimer.current = null;
+        setSleepTimerMinutes(null);
+        try {
+          player.pause();
+        } catch (timerError: unknown) {
+          setOperationError(messageFrom(timerError));
+        }
+      }, minutes * 60_000);
+    },
+    [player],
+  );
+
+  useEffect(
+    () => () => {
+      if (sleepTimer.current) clearTimeout(sleepTimer.current);
+    },
+    [],
+  );
+
   const setVolume = useCallback(
     (nextVolume: number) => {
       if (!Number.isFinite(nextVolume)) {
@@ -372,6 +413,7 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
       isPlaying: status.playing,
       shuffle,
       repeatMode,
+      sleepTimerMinutes,
       volume,
       error: status.error || operationError || cloudError,
       playFrom,
@@ -381,6 +423,7 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
       seekTo,
       toggleShuffle,
       cycleRepeat,
+      setSleepTimer,
       setVolume,
     }),
     [
@@ -390,6 +433,7 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
       status,
       shuffle,
       repeatMode,
+      sleepTimerMinutes,
       volume,
       operationError,
       cloudError,
@@ -400,6 +444,7 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
       seekTo,
       toggleShuffle,
       cycleRepeat,
+      setSleepTimer,
       setVolume,
     ],
   );

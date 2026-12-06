@@ -1,7 +1,6 @@
 import { SymbolView } from 'expo-symbols';
-import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -15,11 +14,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CoverArt } from '@/components/CoverArt';
+import { PlayingBars } from '@/components/PlayingBars';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { usePlayer } from '@/components/PlayerProvider';
 import { Brand, Colors } from '@/constants/theme';
 import { ensureTrack, getFavorites, toggleFavorite } from '@/lib/cloud';
 import { getAudioPage, type LocalTrack } from '@/lib/library';
+import { setLocalTracks } from '@/lib/libraryStore';
 import { requireAccount } from '@/lib/requireAccount';
 import { usePublicSettings } from '@/hooks/usePublicSettings';
 import { useLibraryPermission } from '@/providers/LibraryPermissionProvider';
@@ -40,12 +41,14 @@ export default function SongsScreen() {
   const router = useRouter();
   const { hasAccess } = useLibraryPermission();
   const { isGuest, session } = useAuth();
+  const sessionUserId = session?.user.id;
   const { colorScheme } = useAppTheme();
   const searchIconTint =
     colorScheme === 'light' ? Colors.light.textSecondary : Colors.dark.textSecondary;
   const { settings, error: settingsError } = usePublicSettings();
-  const { playFrom } = usePlayer();
+  const { currentTrack, isPlaying, playFrom } = usePlayer();
   const [query, setQuery] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [favoriteKeys, setFavoriteKeys] = useState<Set<string>>(new Set());
   const [favoriteLoadingKey, setFavoriteLoadingKey] = useState<string | null>(null);
   const [isLoadingFavorites, setIsLoadingFavorites] = useState(false);
@@ -54,36 +57,42 @@ export default function SongsScreen() {
     usePagedMedia(getAudioPage, getTrackKey);
 
   useEffect(() => {
-    let active = true;
-    if (!session || isGuest) {
-      setFavoriteKeys(new Set());
-      setCloudError(null);
-      setIsLoadingFavorites(false);
+    setLocalTracks(items);
+  }, [items]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      if (!sessionUserId || isGuest) {
+        setFavoriteKeys(new Set());
+        setCloudError(null);
+        setIsLoadingFavorites(false);
+        return () => {
+          active = false;
+        };
+      }
+
+      setIsLoadingFavorites(true);
+      void getFavorites()
+        .then((favorites) => {
+          if (active) setFavoriteKeys(new Set(favorites.map((track) => track.track_key)));
+        })
+        .catch((favoriteError: unknown) => {
+          if (active) {
+            setCloudError(
+              favoriteError instanceof Error ? favoriteError.message : 'Unable to load favorites.',
+            );
+          }
+        })
+        .finally(() => {
+          if (active) setIsLoadingFavorites(false);
+        });
+
       return () => {
         active = false;
       };
-    }
-
-    setIsLoadingFavorites(true);
-    void getFavorites()
-      .then((favorites) => {
-        if (active) setFavoriteKeys(new Set(favorites.map((track) => track.track_key)));
-      })
-      .catch((favoriteError: unknown) => {
-        if (active) {
-          setCloudError(
-            favoriteError instanceof Error ? favoriteError.message : 'Unable to load favorites.',
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setIsLoadingFavorites(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [isGuest, session?.user.id]);
+    }, [isGuest, sessionUserId]),
+  );
 
   const handleFavorite = async (track: LocalTrack) => {
     if (!session || isGuest) {
@@ -93,6 +102,13 @@ export default function SongsScreen() {
     if (favoriteLoadingKey || isLoadingFavorites) return;
     setFavoriteLoadingKey(track.track_key);
     setCloudError(null);
+    const wasFavorite = favoriteKeys.has(track.track_key);
+    setFavoriteKeys((current) => {
+      const next = new Set(current);
+      if (wasFavorite) next.delete(track.track_key);
+      else next.add(track.track_key);
+      return next;
+    });
     try {
       const trackId = await ensureTrack({
         filename: track.filename,
@@ -100,15 +116,14 @@ export default function SongsScreen() {
         durationMs: track.durationMs,
         mediaType: 'audio',
       });
-      const wasFavorite = favoriteKeys.has(track.track_key);
       await toggleFavorite(trackId, wasFavorite);
+    } catch (favoriteError: unknown) {
       setFavoriteKeys((current) => {
         const next = new Set(current);
-        if (wasFavorite) next.delete(track.track_key);
-        else next.add(track.track_key);
+        if (wasFavorite) next.add(track.track_key);
+        else next.delete(track.track_key);
         return next;
       });
-    } catch (favoriteError: unknown) {
       setCloudError(
         favoriteError instanceof Error ? favoriteError.message : 'Unable to update favorite.',
       );
@@ -119,8 +134,12 @@ export default function SongsScreen() {
 
   const filteredTracks = useMemo(() => {
     const search = query.trim().toLocaleLowerCase();
-    return search ? items.filter((track) => track.title.toLocaleLowerCase().includes(search)) : items;
-  }, [items, query]);
+    return items.filter((track) => {
+      const matchesSearch = !search
+        || `${track.title} ${track.filename}`.toLocaleLowerCase().includes(search);
+      return matchesSearch && (!favoritesOnly || favoriteKeys.has(track.track_key));
+    });
+  }, [favoriteKeys, favoritesOnly, items, query]);
 
   if (!hasAccess) {
     return (
@@ -158,7 +177,9 @@ export default function SongsScreen() {
           <Text style={styles.eyebrow}>YOUR DEVICE</Text>
           <Text style={styles.heading}>Songs</Text>
         </View>
-        <Text style={styles.count}>{items.length.toLocaleString()}</Text>
+        <Text style={styles.count}>
+          {filteredTracks.length.toLocaleString()} {filteredTracks.length === 1 ? 'song' : 'songs'}
+        </Text>
       </View>
 
       {settings.home_announcement ? (
@@ -176,10 +197,9 @@ export default function SongsScreen() {
       )}
 
       <View style={styles.searchBox}>
-        <Image
-          source={require('@/assets/images/tabIcons/home.png')}
-          style={styles.searchIcon}
-          contentFit="contain"
+        <SymbolView
+          name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+          size={18}
           tintColor={searchIconTint}
         />
         <TextInput
@@ -190,6 +210,24 @@ export default function SongsScreen() {
           style={styles.searchInput}
           value={query}
         />
+      </View>
+
+      <View style={styles.filterRow}>
+        {(['All', 'Favorites'] as const).map((filter) => {
+          const selected = favoritesOnly === (filter === 'Favorites');
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              key={filter}
+              onPress={() => setFavoritesOnly(filter === 'Favorites')}
+              style={[styles.filterChip, selected && styles.selectedFilterChip]}>
+              <Text style={[styles.filterText, selected && styles.selectedFilterText]}>
+                {filter}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       {error && <Text accessibilityRole="alert" style={styles.inlineError}>{error}</Text>}
@@ -239,15 +277,23 @@ export default function SongsScreen() {
                 const startIndex = items.findIndex((track) => track.track_key === item.track_key);
                 void playFrom(items, startIndex);
               }}
-              style={({ pressed }) => [styles.trackMain, pressed && styles.pressed]}>
-              <CoverArt
-                uri={null}
-                style={styles.cover}
-                accessibilityLabel={`${item.title} cover`}
-              />
+              style={({ pressed }) => [
+                styles.trackMain,
+                currentTrack?.track_key === item.track_key && styles.playingTrack,
+                pressed && styles.pressed,
+              ]}>
+              <View style={styles.coverWrap}>
+                <CoverArt
+                  style={styles.cover}
+                  accessibilityLabel={`${item.title} cover`}
+                />
+                {currentTrack?.track_key === item.track_key && isPlaying ? <PlayingBars /> : null}
+              </View>
               <View style={styles.trackDetails}>
                 <Text numberOfLines={1} style={styles.trackTitle}>{item.title}</Text>
-                <Text numberOfLines={1} style={styles.trackFilename}>{item.filename}</Text>
+                <Text numberOfLines={1} style={styles.trackFilename}>
+                  Unknown artist · {formatDuration(item.durationMs)}
+                </Text>
               </View>
             </Pressable>
             <Text style={styles.duration}>{formatDuration(item.durationMs)}</Text>
@@ -284,6 +330,29 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Brand.background,
   },
+  filterRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 20,
+    marginBottom: 8,
+  },
+  filterChip: {
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    backgroundColor: Brand.surface,
+  },
+  selectedFilterChip: {
+    backgroundColor: Brand.violet,
+  },
+  filterText: {
+    color: Brand.textMuted,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  selectedFilterText: {
+    color: '#FFFFFF',
+  },
   centered: {
     flex: 1,
     alignItems: 'center',
@@ -292,6 +361,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     backgroundColor: Brand.background,
   },
+  playingTrack: {
+    backgroundColor: Brand.surfaceRaised,
+    borderRadius: 14,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -299,6 +372,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 12,
     paddingBottom: 18,
+  },
+  coverWrap: {
+    position: 'relative',
   },
   eyebrow: {
     color: Brand.gold,
@@ -325,11 +401,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 16,
     backgroundColor: Brand.surface,
-  },
-  searchIcon: {
-    width: 18,
-    height: 18,
-    marginRight: 10,
   },
   searchInput: {
     flex: 1,

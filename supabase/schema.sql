@@ -97,9 +97,13 @@ create table if not exists public.user_settings (
   volume real not null default 1 check (volume between 0 and 1),
   shuffle boolean not null default false,
   repeat_mode text not null default 'off' check (repeat_mode in ('off', 'all', 'one')),
+  active_eq_preset text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.user_settings
+  add column if not exists active_eq_preset text;
 
 create table if not exists public.eq_presets (
   id uuid primary key default gen_random_uuid(),
