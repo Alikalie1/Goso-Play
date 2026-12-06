@@ -53,9 +53,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isLoading) return;
 
-    Appearance.setColorScheme(mode === 'system' ? 'auto' : mode);
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.documentElement.dataset.theme = mode;
+    } else {
+      Appearance.setColorScheme(mode === 'system' ? 'auto' : mode);
     }
   }, [isLoading, mode]);
 

@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { Brand } from '@/constants/theme';
 import { PlayerProvider } from '@/components/PlayerProvider';
@@ -34,6 +35,8 @@ function RootNavigator() {
   const currentGroup = segments[0];
 
   useEffect(() => {
+    if (Platform.OS === 'web') return;
+
     void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(
       (error: unknown) => {
         console.error('Could not set the initial portrait orientation.', error);

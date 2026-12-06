@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenNavigation } from '@/components/ScreenNavigation';
@@ -33,6 +33,8 @@ export default function VideoScreen() {
   useFocusEffect(
     useCallback(
       () => () => {
+        if (Platform.OS === 'web') return;
+
         void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(
           (error: unknown) => {
             console.error('Could not restore portrait orientation after video playback.', error);
@@ -44,6 +46,8 @@ export default function VideoScreen() {
   );
 
   const toggleOrientation = async () => {
+    if (Platform.OS === 'web') return;
+
     const landscape = !isLandscape;
     setOrientationError(null);
     try {
@@ -93,13 +97,15 @@ export default function VideoScreen() {
       <StatusBar style="light" />
       <ScreenNavigation title={title} fallbackHref="/(tabs)/videos" />
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={isLandscape ? 'Switch to portrait' : 'Switch to landscape'}
-          onPress={() => void toggleOrientation()}
-          style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
-          <Text style={styles.headerButtonText}>{isLandscape ? 'Portrait' : 'Rotate'}</Text>
-        </Pressable>
+        {Platform.OS !== 'web' && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={isLandscape ? 'Switch to portrait' : 'Switch to landscape'}
+            onPress={() => void toggleOrientation()}
+            style={({ pressed }) => [styles.headerButton, pressed && styles.pressed]}>
+            <Text style={styles.headerButtonText}>{isLandscape ? 'Portrait' : 'Rotate'}</Text>
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.videoFrame}>
