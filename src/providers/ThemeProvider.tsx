@@ -26,10 +26,10 @@ function errorMessage(error: unknown): string {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemColorScheme = useColorScheme();
-  const [mode, setModeState] = useState<ThemeMode>('dark');
+  const [mode, setModeState] = useState<ThemeMode>('light');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const colorScheme = mode === 'system' ? systemColorScheme ?? 'dark' : mode;
+  const colorScheme = mode === 'system' ? systemColorScheme ?? 'light' : mode;
 
   useEffect(() => {
     let active = true;

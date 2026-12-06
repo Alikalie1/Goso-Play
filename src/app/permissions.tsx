@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -63,7 +63,9 @@ export default function PermissionsScreen() {
 
         <Text style={styles.title}>{denied ? 'Library access is off' : 'Your library, together'}</Text>
         <Text style={styles.body}>
-          Goso Play needs access to your music and videos to show your library.
+          {Platform.OS === 'web'
+            ? 'Local music and video libraries are only available in the Android and iOS apps.'
+            : 'Goso Play needs access to your music and videos to show your library.'}
         </Text>
 
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -71,7 +73,11 @@ export default function PermissionsScreen() {
           <Text accessibilityRole="alert" style={styles.error}>{settingsError}</Text>
         )}
 
-        {denied ? (
+        {Platform.OS === 'web' ? (
+          <Text style={styles.hint}>
+            Open Goso Play on a supported mobile device to browse and play local media.
+          </Text>
+        ) : denied ? (
           <>
             <Text style={styles.hint}>
               Allow music and video access in your device settings to show your local library.

@@ -1,3 +1,5 @@
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -9,6 +11,7 @@ import { usePlayer } from '@/components/PlayerProvider';
 import { ScreenNavigation } from '@/components/ScreenNavigation';
 import { Brand } from '@/constants/theme';
 import { useLibraryPermission } from '@/providers/LibraryPermissionProvider';
+import { useAppTheme } from '@/providers/ThemeProvider';
 
 function formatTime(seconds: number): string {
   const totalSeconds = Math.max(0, Math.floor(seconds));
@@ -16,9 +19,32 @@ function formatTime(seconds: number): string {
   return `${minutes}:${(totalSeconds % 60).toString().padStart(2, '0')}`;
 }
 
+function MusicBackdrop({ isDark }: { isDark: boolean }) {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Image
+        source={require('@/assets/images/goso-background.png')}
+        contentFit="cover"
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={
+          isDark
+            ? ['rgba(20,8,46,0.28)', 'rgba(20,8,46,0.9)']
+            : ['rgba(248,245,252,0.28)', 'rgba(248,245,252,0.9)']
+        }
+        locations={[0, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+    </View>
+  );
+}
+
 export default function NowPlayingScreen() {
   const router = useRouter();
   const { hasAccess } = useLibraryPermission();
+  const { colorScheme } = useAppTheme();
+  const isDark = colorScheme === 'dark';
   const {
     currentTrack,
     status,
@@ -40,6 +66,7 @@ export default function NowPlayingScreen() {
   if (!hasAccess) {
     return (
       <SafeAreaView style={styles.container}>
+        <MusicBackdrop isDark={isDark} />
         <ScreenNavigation title="NOW PLAYING" />
         <View style={styles.empty}>
           <Text style={styles.title}>Library access needed</Text>
@@ -58,6 +85,7 @@ export default function NowPlayingScreen() {
   if (!currentTrack) {
     return (
       <SafeAreaView style={styles.container}>
+        <MusicBackdrop isDark={isDark} />
         <ScreenNavigation title="NOW PLAYING" />
         <View style={styles.empty}>
           <Text style={styles.title}>Nothing playing</Text>
@@ -75,6 +103,7 @@ export default function NowPlayingScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <MusicBackdrop isDark={isDark} />
       <ScreenNavigation title="NOW PLAYING" />
 
       <View style={styles.content}>

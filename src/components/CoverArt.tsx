@@ -1,5 +1,5 @@
 import { Image, type ImageStyle } from 'expo-image';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { StyleProp } from 'react-native';
 
 type CoverArtProps = {
@@ -8,22 +8,20 @@ type CoverArtProps = {
   accessibilityLabel?: string;
 };
 
-const defaultCover = require('@/assets/images/default-cover.png');
+const defaultCover = require('@/assets/images/goso-cover-photo.png');
 
 export function CoverArt({ uri, style, accessibilityLabel = 'Goso Play cover art' }: CoverArtProps) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [uri]);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
 
   return (
     <Image
-      source={uri && !failed ? { uri } : defaultCover}
+      source={uri && failedUri !== uri ? { uri } : defaultCover}
       style={style}
       contentFit="cover"
       accessibilityLabel={accessibilityLabel}
-      onError={() => setFailed(true)}
+      onError={() => {
+        if (uri) setFailedUri(uri);
+      }}
     />
   );
 }

@@ -6,42 +6,42 @@
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
   --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
   --font-serif: Georgia, 'Times New Roman', serif;
-  --goso-background: #14082e;
-  --goso-surface: #21113b;
-  --goso-surface-raised: #2a1748;
-  --goso-text: #ffffff;
-  --goso-text-muted: #b9a8d4;
-  --goso-gold: #fbbf24;
-  --goso-danger: #fb7185;
-  --goso-success: #34d399;
-  color-scheme: dark;
-}
-
-:root[data-theme='light'] {
   --goso-background: #f8f5fc;
   --goso-surface: #ffffff;
   --goso-surface-raised: #eee7f7;
-  --goso-text: #241a30;
-  --goso-text-muted: #6b5e7a;
+  --goso-text: #7c3aed;
+  --goso-text-muted: #6b4e91;
   --goso-gold: #845800;
   --goso-danger: #b42344;
   --goso-success: #087443;
   color-scheme: light;
 }
 
+:root[data-theme='dark'] {
+  --goso-background: #14082e;
+  --goso-surface: #21113b;
+  --goso-surface-raised: #2a1748;
+  --goso-text: #f0abfc;
+  --goso-text-muted: #e0b8f5;
+  --goso-gold: #fbbf24;
+  --goso-danger: #fb7185;
+  --goso-success: #34d399;
+  color-scheme: dark;
+}
+
 :root[data-theme='system'] {
   color-scheme: light dark;
 }
 
-@media (prefers-color-scheme: light) {
+@media (prefers-color-scheme: dark) {
   :root[data-theme='system'] {
-    --goso-background: #f8f5fc;
-    --goso-surface: #ffffff;
-    --goso-surface-raised: #eee7f7;
-    --goso-text: #241a30;
-    --goso-text-muted: #6b5e7a;
-    --goso-gold: #845800;
-    --goso-danger: #b42344;
-    --goso-success: #087443;
+    --goso-background: #14082e;
+    --goso-surface: #21113b;
+    --goso-surface-raised: #2a1748;
+    --goso-text: #f0abfc;
+    --goso-text-muted: #e0b8f5;
+    --goso-gold: #fbbf24;
+    --goso-danger: #fb7185;
+    --goso-success: #34d399;
   }
 }

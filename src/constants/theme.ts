@@ -31,26 +31,28 @@ export const Brand = {
   background: adaptiveColor('#F8F5FC', '#14082E', 'colorBackground', 'background'),
   surface: adaptiveColor('#FFFFFF', '#21113B', 'colorBackgroundFloating', 'surface'),
   surfaceRaised: adaptiveColor('#EEE7F7', '#2A1748', 'colorBackgroundFloating', 'surface-raised'),
-  text: adaptiveColor('#241A30', '#FFFFFF', 'textColorPrimary', 'text'),
-  textMuted: adaptiveColor('#6B5E7A', '#B9A8D4', 'textColorSecondary', 'text-muted'),
+  text: Platform.OS === 'android'
+    ? '#7C3AED'
+    : adaptiveColor('#7C3AED', '#F0ABFC', 'textColorPrimary', 'text'),
+  textMuted: adaptiveColor('#6B4E91', '#E0B8F5', 'textColorSecondary', 'text-muted'),
   danger: adaptiveColor('#B42344', '#FB7185', 'colorError', 'danger'),
   success: adaptiveColor('#087443', '#34D399', 'colorAccent', 'success'),
 } as const;
 
 export const Colors = {
   dark: {
-    text: '#FFFFFF',
+    text: '#F0ABFC',
     background: '#14082E',
     backgroundElement: '#21113B',
     backgroundSelected: '#2A1748',
-    textSecondary: '#B9A8D4',
+    textSecondary: '#E0B8F5',
   },
   light: {
-    text: '#241A30',
+    text: '#7C3AED',
     background: '#F8F5FC',
     backgroundElement: '#FFFFFF',
     backgroundSelected: '#EEE7F7',
-    textSecondary: '#6B5E7A',
+    textSecondary: '#6B4E91',
   },
 } as const;
 

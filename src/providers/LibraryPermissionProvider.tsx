@@ -1,5 +1,5 @@
 import * as MediaLibrary from 'expo-media-library/legacy';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import {
   createContext,
   useCallback,
@@ -41,6 +41,13 @@ export function LibraryPermissionProvider({ children }: { children: ReactNode })
     const currentOperation = ++operationId.current;
     setIsLoading(true);
     try {
+      if (Platform.OS === 'web') {
+        if (currentOperation === operationId.current) {
+          setPermission(null);
+          setError('The media library is unavailable in web browsers. Open Goso Play on Android or iOS to use local media.');
+        }
+        return;
+      }
       if (!(await MediaLibrary.isAvailableAsync())) {
         throw new Error('The media library is unavailable on this device.');
       }
@@ -61,6 +68,13 @@ export function LibraryPermissionProvider({ children }: { children: ReactNode })
     requestInProgress.current = true;
     setIsLoading(true);
     try {
+      if (Platform.OS === 'web') {
+        if (currentOperation === operationId.current) {
+          setPermission(null);
+          setError('The media library is unavailable in web browsers. Open Goso Play on Android or iOS to use local media.');
+        }
+        return null;
+      }
       if (!(await MediaLibrary.isAvailableAsync())) {
         throw new Error('The media library is unavailable on this device.');
       }

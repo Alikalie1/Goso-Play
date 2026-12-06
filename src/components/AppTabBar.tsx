@@ -54,7 +54,7 @@ export function AppTabBar({ state, emitter, navigateToTab }: AppTabBarProps) {
         {state.routes.map((route, index) => {
           const tab = getTabConfig(route.name);
           const focused = state.index === index;
-          const color = focused ? '#D8B4FE' : Brand.textMuted;
+          const color = focused ? Brand.pink : Brand.violet;
           const onPress = () => {
             const event = emitter.emit({
               type: 'tabPress',
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: Brand.background,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    borderTopColor: 'rgba(124,58,237,0.18)',
   },
   tabs: {
     minHeight: 58,
