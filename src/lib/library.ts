@@ -12,6 +12,7 @@ export type LocalTrack = {
 
 export type LocalVideo = {
   video_key: string;
+  asset_id: string;
   uri: string;
   filename: string;
   title: string;
@@ -68,6 +69,7 @@ export async function getVideoPage(cursor?: string): Promise<MediaPage<LocalVide
     const durationMs = durationInMilliseconds(asset.duration);
     return {
       video_key: `${asset.filename.toLowerCase()}|${durationMs}`,
+      asset_id: asset.id,
       uri: asset.uri,
       filename: asset.filename,
       title: titleFromFilename(asset.filename),

@@ -41,6 +41,7 @@ type PlayerContextValue = {
   cycleRepeat: () => void;
   setSleepTimer: (minutes: number | null) => void;
   setVolume: (volume: number) => void;
+  pauseForVideo: () => void;
 };
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -83,6 +84,7 @@ const SERVER_PLAYER_VALUE: PlayerContextValue = {
   cycleRepeat: () => {},
   setSleepTimer: () => {},
   setVolume: () => {},
+  pauseForVideo: () => {},
 };
 
 function messageFrom(error: unknown): string {
@@ -386,6 +388,14 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
     [persistSettings, player],
   );
 
+  const pauseForVideo = useCallback(() => {
+    try {
+      player.pause();
+    } catch (playbackError: unknown) {
+      setOperationError(messageFrom(playbackError));
+    }
+  }, [player]);
+
   useEffect(() => {
     if (!status.didJustFinish) {
       finishHandled.current = false;
@@ -425,6 +435,7 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
       cycleRepeat,
       setSleepTimer,
       setVolume,
+      pauseForVideo,
     }),
     [
       queue,
@@ -446,6 +457,7 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
       cycleRepeat,
       setSleepTimer,
       setVolume,
+      pauseForVideo,
     ],
   );
 

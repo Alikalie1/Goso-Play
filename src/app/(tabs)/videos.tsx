@@ -203,7 +203,10 @@ export default function VideosScreen() {
           <VideoCard
             video={item}
             onPress={() =>
-              router.push({ pathname: '/video', params: { uri: item.uri, title: item.title } })
+              router.push({
+                pathname: '/video',
+                params: { uri: item.uri, assetId: item.asset_id, title: item.title },
+              })
             }
           />
         )}

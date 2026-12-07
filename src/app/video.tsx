@@ -1,10 +1,11 @@
 import { useEvent } from 'expo';
+import * as MediaLibrary from 'expo-media-library/legacy';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import { VideoView, useVideoPlayer, type VideoPlayer } from 'expo-video';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import {
   Platform,
   Pressable,
@@ -15,6 +16,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Brand } from '@/constants/theme';
+import { usePlayer } from '@/components/PlayerProvider';
 import { useLibraryPermission } from '@/providers/LibraryPermissionProvider';
 
 const GOLD = '#FBBF24';
@@ -38,16 +40,59 @@ function updatePlaybackRate(player: VideoPlayer, rate: number): void {
   player.playbackRate = rate;
 }
 
-export default function VideoScreen() {
+class VideoErrorBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown, info: ErrorInfo) {
+    console.error('Video screen crashed.', error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <SafeAreaView style={styles.root}>
+          <StatusBar hidden />
+          <View style={styles.centered}>
+            <Text style={styles.title}>Video playback stopped safely</Text>
+            <Text style={styles.message}>Close this screen and try the video again.</Text>
+          </View>
+        </SafeAreaView>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export default function VideoRoute() {
+  return (
+    <VideoErrorBoundary>
+      <VideoScreen />
+    </VideoErrorBoundary>
+  );
+}
+
+function VideoScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ uri?: string | string[]; title?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    uri?: string | string[];
+    assetId?: string | string[];
+    title?: string | string[];
+  }>();
   const videoUri = firstParam(params.uri);
+  const assetId = firstParam(params.assetId);
   const title = firstParam(params.title) ?? 'Video';
+  const { pauseForVideo } = usePlayer();
   const { hasAccess } = useLibraryPermission();
-  const player = useVideoPlayer(videoUri ?? '', (videoPlayer) => {
+  const player = useVideoPlayer(null, (videoPlayer) => {
     videoPlayer.timeUpdateEventInterval = 0.25;
-    videoPlayer.play();
   });
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const { currentTime } = useEvent(player, 'timeUpdate', {
@@ -69,6 +114,42 @@ export default function VideoScreen() {
   const seekWidth = useRef(1);
   const duration = Number.isFinite(player.duration) ? player.duration : 0;
   const progress = duration > 0 ? Math.min(currentTime / duration, 1) : 0;
+
+  useEffect(() => {
+    let active = true;
+    pauseForVideo();
+
+    void (async () => {
+      if (!videoUri) return;
+      try {
+        let resolvedUri = videoUri;
+        if (assetId) {
+          const info = await MediaLibrary.getAssetInfoAsync(assetId);
+          if (Platform.OS === 'android' && info.localUri) resolvedUri = info.localUri;
+        }
+        if (!active) return;
+        await player.replaceAsync({ uri: resolvedUri, metadata: { title } });
+        if (active) player.play();
+      } catch (loadError: unknown) {
+        if (active) {
+          setControlError(
+            Platform.OS === 'android'
+              ? 'This video format isn\'t supported on this phone.'
+              : messageFrom(loadError),
+          );
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+      try {
+        player.pause();
+      } catch (cleanupError: unknown) {
+        console.error('Could not pause video player during unmount.', cleanupError);
+      }
+    };
+  }, [assetId, pauseForVideo, player, title, videoUri]);
 
   const seek = (x: number) => {
     if (!duration) return;
@@ -165,6 +246,27 @@ export default function VideoScreen() {
             onPress={() => router.replace('/(tabs)/videos')}
             style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
             <Text style={styles.actionText}>Browse videos</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (String(status) === 'error') {
+    return (
+      <SafeAreaView style={styles.root}>
+        <StatusBar hidden />
+        <View style={styles.centered}>
+          <Text style={styles.title}>This video format isn't supported on this phone</Text>
+          <Text style={styles.message}>Try a small MP4 or choose another video.</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/(tabs)/videos');
+            }}
+            style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+            <Text style={styles.actionText}>Back</Text>
           </Pressable>
         </View>
       </SafeAreaView>
