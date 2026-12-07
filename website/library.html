@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Free music and videos | Goso Play</title>
+  <meta name="description" content="Listen to and download music and videos shared by Goso Play.">
+  <meta property="og:title" content="Free music and videos | Goso Play">
+  <meta property="og:description" content="Listen to and download music and videos shared by Goso Play.">
+  <meta property="og:image" content="/assets/feature-graphic-1024x500.png">
+  <link rel="icon" href="/assets/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="library">
+  <main id="main-content">
+    <div class="page-h"><div class="wrap"><h1>Music &amp; videos</h1><p class="sub">Listen, explore, and download media shared by Goso Play.</p></div></div>
+    <section class="blk"><div class="wrap">
+      <div class="note" id="demo" hidden>Downloads are not connected yet. Please check back soon.</div>
+      <label class="sr-only" for="q">Search music and videos</label>
+      <input class="in" id="q" type="search" placeholder="Search titles or artists" autocomplete="off">
+      <div class="tabs" role="group" aria-label="Media type">
+        <button class="tab on" type="button" data-kind="audio" aria-pressed="true">Music</button>
+        <button class="tab" type="button" data-kind="video" aria-pressed="false">Videos</button>
+      </div>
+      <div class="media" id="media" aria-live="polite"></div>
+    </div></section>
+  </main>
+  <script src="/js/config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

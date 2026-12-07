@@ -1,0 +1,28 @@
+@import "tailwindcss";
+@import "../css/style.css";
+
+.answer {
+  padding: 0 18px 16px;
+  color: var(--mu);
+}
+
+.hero .wrap {
+  grid-template-columns: 1.1fr 0.9fr;
+}
+
+.hero-copy {
+  padding-bottom: 48px;
+}
+
+.page {
+  min-height: 60vh;
+  padding-top: 48px;
+  padding-bottom: 48px;
+}
+
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+}

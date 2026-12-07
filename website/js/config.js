@@ -1,0 +1,6 @@
+window.GOSO = {
+  SUPABASE_URL: '',
+  SUPABASE_ANON_KEY: '',
+  SUPPORT_EMAIL: '',
+  PLAY_STORE_URL: ''
+};
