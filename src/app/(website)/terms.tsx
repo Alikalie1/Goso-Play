@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { LegalDocument, type LegalSection } from '@/components/LegalDocument';
 
 const sections: LegalSection[] = [
@@ -51,6 +53,7 @@ export default function TermsScreen() {
       updated="December 4, 2026"
       introduction="These terms apply to your use of Goso Play. By using the app, you agree to follow these terms and the laws applicable to you."
       sections={sections}
+      showNavigation={Platform.OS !== 'web'}
     />
   );
 }

@@ -15,6 +15,7 @@ type LegalDocumentProps = {
   updated: string;
   introduction: string;
   sections: LegalSection[];
+  showNavigation?: boolean;
 };
 
 const CONTACT_EMAIL = 'alikaliefofanahh@gmail.com';
@@ -24,6 +25,7 @@ export function LegalDocument({
   updated,
   introduction,
   sections,
+  showNavigation = true,
 }: LegalDocumentProps) {
   const [contactError, setContactError] = useState<string | null>(null);
 
@@ -40,7 +42,7 @@ export function LegalDocument({
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScreenNavigation title={title} showHome={false} />
+      {showNavigation && <ScreenNavigation title={title} showHome={false} />}
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.updated}>Last updated: {updated}</Text>

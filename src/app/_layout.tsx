@@ -27,7 +27,13 @@ void SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
   console.error('Could not keep the native splash screen visible during startup.', error);
 });
 
-function RootNavigator() {
+function RootNavigator({
+  splashVisible,
+  onSplashFinish,
+}: {
+  splashVisible: boolean;
+  onSplashFinish: () => void;
+}) {
   const { isGuest, isLoading, session } = useAuth();
   const { hasAccess, isLoading: isPermissionLoading } = useLibraryPermission();
   const segments = useSegments();
@@ -72,6 +78,7 @@ function RootNavigator() {
 
   useEffect(() => {
     if (isLoading) return;
+    if (Platform.OS === 'web' && (!currentGroup || currentGroup === '(website)')) return;
     const inAuthGroup = currentGroup === '(auth)';
     const inPermissionScreen = currentGroup === 'permissions';
     const inProfileSetup = currentGroup === 'profile-setup';
@@ -141,6 +148,10 @@ function RootNavigator() {
         }}>
         <Stack.Screen name="video" options={{ orientation: 'default' }} />
       </Stack>
+      {splashVisible
+        && !(Platform.OS === 'web' && (!currentGroup || currentGroup === '(website)')) && (
+        <AnimatedSplash onFinish={onSplashFinish} />
+      )}
     </NavigationThemeProvider>
   );
 }
@@ -154,8 +165,10 @@ export default function RootLayout() {
       <AuthProvider>
         <LibraryPermissionProvider>
           <PlayerProvider>
-            <RootNavigator />
-            {splashVisible && <AnimatedSplash onFinish={finishSplash} />}
+            <RootNavigator
+              splashVisible={splashVisible}
+              onSplashFinish={finishSplash}
+            />
           </PlayerProvider>
         </LibraryPermissionProvider>
       </AuthProvider>

@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { LegalDocument, type LegalSection } from '@/components/LegalDocument';
 
 const sections: LegalSection[] = [
@@ -51,6 +53,7 @@ export default function PrivacyScreen() {
       updated="December 4, 2026"
       introduction="This policy explains how Goso Play handles information when you use the app. It covers both local music and video playback and optional account-based cloud features."
       sections={sections}
+      showNavigation={Platform.OS !== 'web'}
     />
   );
 }

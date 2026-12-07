@@ -1,8 +1,8 @@
 {
   "framework": null,
-  "installCommand": "npm ci --prefix website",
-  "buildCommand": "npm --prefix website run build",
-  "outputDirectory": "website/dist",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run website:build",
+  "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [
@@ -13,6 +13,7 @@
     { "source": "/learn.html", "destination": "/learn", "permanent": true },
     { "source": "/library.html", "destination": "/library", "permanent": true },
     { "source": "/privacy.html", "destination": "/privacy", "permanent": true },
+    { "source": "/terms.html", "destination": "/terms", "permanent": true },
     { "source": "/delete-account.html", "destination": "/delete-account", "permanent": true }
   ],
   "rewrites": [
@@ -24,7 +25,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; font-src 'self' data:; frame-src https://challenges.cloudflare.com; upgrade-insecure-requests"
+          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://challenges.cloudflare.com; upgrade-insecure-requests"
         },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },

@@ -1,7 +1,7 @@
 {
   "name": "goso-audio",
   "version": "1.0.0",
-  "main": "src/index.ts",
+  "main": "src/index",
   "types": "src/index.ts",
   "private": true
 }
