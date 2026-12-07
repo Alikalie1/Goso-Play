@@ -4,6 +4,7 @@ import {
   useAudioPlayerStatus,
   type AudioStatus,
 } from 'expo-audio';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createContext,
   useCallback,
@@ -16,6 +17,7 @@ import {
 } from 'react';
 
 import type { LocalTrack } from '@/lib/library';
+import { getAudioPage } from '@/lib/library';
 import { ensureTrack, getSettings, logPlay, saveSettings } from '@/lib/cloud';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -128,6 +130,52 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const currentTrack = queue[currentIndex] ?? null;
 
   useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const [queueJson, positionJson] = await Promise.all([
+          AsyncStorage.getItem('goso:queue'),
+          AsyncStorage.getItem('goso:position'),
+        ]);
+        if (!active || !queueJson) return;
+        const savedKeys = JSON.parse(queueJson) as string[];
+        const page = await getAudioPage();
+        const restoredQueue = page.items.filter((track) => savedKeys.includes(track.track_key));
+        const savedIndex = Math.max(
+          0,
+          restoredQueue.findIndex((track) => track.track_key === savedKeys[0]),
+        );
+        if (restoredQueue.length === 0) return;
+        setQueue(restoredQueue);
+        setCurrentIndex(savedIndex);
+        const position = Number(positionJson);
+        if (Number.isFinite(position) && position > 0) {
+          await audioMode.current;
+          player.replace({ uri: restoredQueue[savedIndex].uri, name: restoredQueue[savedIndex].title });
+          await player.seekTo(position);
+        }
+      } catch (restoreError: unknown) {
+        setOperationError(messageFrom(restoreError));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [player]);
+
+  useEffect(() => {
+    void AsyncStorage.setItem(
+      'goso:queue',
+      JSON.stringify(queue.map((track) => track.track_key)),
+    ).catch(() => {});
+  }, [queue]);
+
+  useEffect(() => {
+    if (!Number.isFinite(status.currentTime)) return;
+    void AsyncStorage.setItem('goso:position', String(status.currentTime)).catch(() => {});
+  }, [status.currentTime]);
+
+  useEffect(() => {
     audioMode.current = setAudioModeAsync({
       playsInSilentMode: true,
       shouldPlayInBackground: true,
@@ -164,8 +212,8 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
           await saveSettings({ volume: 1, shuffle: false, repeat_mode: 'off' });
           return;
         }
-        player.volume = settings.volume;
-        setVolumeState(settings.volume);
+        player.volume = 1;
+        setVolumeState(1);
         setShuffle(settings.shuffle);
         setRepeatMode(settings.repeat_mode);
       } catch (settingsError: unknown) {
@@ -371,16 +419,10 @@ function AudioPlayerProvider({ children }: { children: ReactNode }) {
 
   const setVolume = useCallback(
     (nextVolume: number) => {
-      if (!Number.isFinite(nextVolume)) {
-        setOperationError('Volume must be a finite number between 0 and 1.');
-        return;
-      }
-      const boundedVolume = Math.min(Math.max(nextVolume, 0), 1);
       try {
-        player.volume = boundedVolume;
-        setVolumeState(boundedVolume);
+        player.volume = 1;
+        setVolumeState(1);
         setOperationError(null);
-        persistSettings({ volume: boundedVolume });
       } catch (volumeError: unknown) {
         setOperationError(messageFrom(volumeError));
       }

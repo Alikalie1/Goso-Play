@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -201,7 +202,15 @@ export default function PlaylistsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        refreshControl={
+          <RefreshControl
+            refreshing={isLoading}
+            onRefresh={() => void load()}
+            tintColor="#FBBF24"
+          />
+        }
+        contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <View>
             <Text style={styles.eyebrow}>GOSO PLAY</Text>
@@ -370,15 +379,17 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   addButton: {
-    width: 42,
-    height: 42,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 21,
-    backgroundColor: Brand.violet,
+    borderWidth: 1,
+    borderColor: Brand.gold,
+    backgroundColor: 'transparent',
   },
   addButtonText: {
-    color: '#FFFFFF',
+    color: Brand.gold,
     fontSize: 27,
     fontWeight: '500',
     marginTop: -2,

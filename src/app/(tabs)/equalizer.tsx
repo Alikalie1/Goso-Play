@@ -1,6 +1,6 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { usePlayer } from '@/components/PlayerProvider';
@@ -21,14 +21,8 @@ import {
 } from '@/lib/cloud';
 import { requireAccount } from '@/lib/requireAccount';
 import { useAuth } from '@/providers/AuthProvider';
-
-const VOLUME_PRESETS = [
-  { label: 'Quiet', value: 0.25 },
-  { label: 'Balanced', value: 0.65 },
-  { label: 'Full', value: 1 },
-] as const;
-
-const VOLUME_STEP = 0.05;
+import { GosoAudio } from 'goso-audio';
+import { GOSO_BALANCED_PROFILE } from '@/audio/defaultProfile';
 
 function validGains(value: unknown): value is number[] {
   return Array.isArray(value)
@@ -36,26 +30,66 @@ function validGains(value: unknown): value is number[] {
     && value.every((band: unknown) => typeof band === 'number' && Number.isFinite(band));
 }
 
+const EQ_STORAGE_KEY = 'goso:eq-settings';
+
 export default function EqualizerScreen() {
-  const { currentTrack, error, setVolume, volume } = usePlayer();
+  const { error } = usePlayer();
   const { isGuest, session } = useAuth();
   const userId = session?.user.id;
-  const [sliderWidth, setSliderWidth] = useState(1);
   const [presets, setPresets] = useState<EqPreset[]>([]);
   const [presetName, setPresetName] = useState('');
   const [activePreset, setActivePreset] = useState('Flat');
   const [eqValue, setEqValue] = useState<EqualizerValue>({
     enabled: true,
-    gains: [0, 0, 0, 0, 0],
-    bass: 30,
+    gains: [...GOSO_BALANCED_PROFILE.bandGainsDb],
+    bass: GOSO_BALANCED_PROFILE.bassStrengthPercent,
   });
   const [presetsLoadedForUserId, setPresetsLoadedForUserId] = useState<string | null>(null);
   const [isSavingPreset, setIsSavingPreset] = useState(false);
   const [deletePresetId, setDeletePresetId] = useState<string | null>(null);
   const [presetError, setPresetError] = useState<string | null>(null);
   const [presetMessage, setPresetMessage] = useState<string | null>(null);
-  const volumePercent = Math.round(volume * 100);
   const isLoadingPresets = Boolean(userId && !isGuest && presetsLoadedForUserId !== userId);
+
+  useEffect(() => {
+    void AsyncStorage.getItem(EQ_STORAGE_KEY)
+      .then((stored) => {
+        if (!stored) return;
+        const parsed = JSON.parse(stored) as Partial<EqualizerValue>;
+        if (
+          typeof parsed.enabled === 'boolean'
+          && Array.isArray(parsed.gains)
+          && parsed.gains.length === 5
+          && parsed.gains.every((gain) => typeof gain === 'number')
+          && typeof parsed.bass === 'number'
+        ) {
+          setEqValue({
+            enabled: parsed.enabled,
+            gains: parsed.gains.map((gain) => Math.max(-12, Math.min(12, gain))),
+            bass: Math.max(0, Math.min(100, parsed.bass)),
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    void AsyncStorage.setItem(EQ_STORAGE_KEY, JSON.stringify(eqValue)).catch(() => {});
+    if (Platform.OS !== 'android') return;
+    try {
+      void GosoAudio.setEq({
+        enabled: eqValue.enabled,
+        bandLevels: eqValue.gains,
+        bassStrength: eqValue.bass,
+      });
+    } catch (effectError: unknown) {
+      setPresetError(
+        effectError instanceof Error
+          ? effectError.message
+          : 'This device could not enable the equalizer effect.',
+      );
+    }
+  }, [eqValue]);
 
   useEffect(() => {
     let active = true;
@@ -104,8 +138,6 @@ export default function EqualizerScreen() {
       active = false;
     };
   }, [isGuest, userId]);
-
-  const adjustVolume = (amount: number) => setVolume(volume + amount);
 
   const saveActivePreset = async (name: string) => {
     if (!userId || isGuest || name === 'Custom') return;
@@ -189,8 +221,7 @@ export default function EqualizerScreen() {
           <Text style={styles.eyebrow}>GOSO PLAY</Text>
           <Text style={styles.title}>Equalizer</Text>
           <Text style={styles.description}>
-            Shape your sound with five adjustable bands. These controls are visual for now and
-            do not change playback audio.
+            Shape your sound with five adjustable bands. Use the phone volume buttons for loudness.
           </Text>
         </View>
 
@@ -201,108 +232,6 @@ export default function EqualizerScreen() {
           onChange={setEqValue}
           onPresetChange={handlePresetChange}
         />
-
-        <View style={styles.card}>
-          <View style={styles.cardHeading}>
-            <View>
-              <Text style={styles.cardTitle}>Playback volume</Text>
-              <Text style={styles.trackName} numberOfLines={1}>
-                {currentTrack?.title ?? 'Applies to your next song'}
-              </Text>
-            </View>
-            <Text accessibilityLiveRegion="polite" style={styles.percentage}>
-              {volumePercent}%
-            </Text>
-          </View>
-
-          <View style={styles.volumeControls}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Decrease playback volume"
-              accessibilityState={{ disabled: volume <= 0 }}
-              disabled={volume <= 0}
-              onPress={() => adjustVolume(-VOLUME_STEP)}
-              style={({ pressed }) => [
-                styles.adjustButton,
-                pressed && styles.pressed,
-                volume <= 0 && styles.disabled,
-              ]}>
-              <Text style={styles.adjustText}>−</Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="adjustable"
-              accessibilityLabel="Playback volume"
-              accessibilityValue={{ min: 0, max: 100, now: volumePercent }}
-              onAccessibilityAction={({ nativeEvent }) => {
-                if (nativeEvent.actionName === 'increment') adjustVolume(VOLUME_STEP);
-                if (nativeEvent.actionName === 'decrement') adjustVolume(-VOLUME_STEP);
-              }}
-              accessibilityActions={[
-                { name: 'increment', label: 'Increase volume' },
-                { name: 'decrement', label: 'Decrease volume' },
-              ]}
-              onLayout={(event) => setSliderWidth(event.nativeEvent.layout.width)}
-              onPress={(event) =>
-                setVolume(event.nativeEvent.locationX / Math.max(sliderWidth, 1))
-              }
-              style={styles.sliderTrack}>
-              <LinearGradient
-                colors={[Brand.violet, Brand.pink]}
-                end={{ x: 1, y: 0 }}
-                start={{ x: 0, y: 0 }}
-                style={[styles.sliderFill, { width: `${volumePercent}%` }]}
-              />
-              <View style={[styles.sliderThumb, { left: `${volumePercent}%` }]} />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Increase playback volume"
-              accessibilityState={{ disabled: volume >= 1 }}
-              disabled={volume >= 1}
-              onPress={() => adjustVolume(VOLUME_STEP)}
-              style={({ pressed }) => [
-                styles.adjustButton,
-                pressed && styles.pressed,
-                volume >= 1 && styles.disabled,
-              ]}>
-              <Text style={styles.adjustText}>+</Text>
-            </Pressable>
-          </View>
-
-          <View style={styles.rangeLabels}>
-            <Text style={styles.secondaryText}>0%</Text>
-            <Text style={styles.secondaryText}>100%</Text>
-          </View>
-
-          <Text style={styles.sectionLabel}>Quick volume</Text>
-          <View style={styles.presetRow}>
-            {VOLUME_PRESETS.map((preset) => {
-              const selected = Math.abs(volume - preset.value) < 0.005;
-              return (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Set volume to ${preset.label}, ${Math.round(preset.value * 100)} percent`}
-                  accessibilityState={{ selected }}
-                  key={preset.label}
-                  onPress={() => setVolume(preset.value)}
-                  style={({ pressed }) => [
-                    styles.preset,
-                    selected && styles.selectedPreset,
-                    pressed && styles.pressed,
-                  ]}>
-                  <Text style={[styles.presetLabel, selected && styles.selectedPresetLabel]}>
-                    {preset.label}
-                  </Text>
-                  <Text style={[styles.presetValue, selected && styles.selectedPresetLabel]}>
-                    {Math.round(preset.value * 100)}%
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
 
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         <Text style={styles.note}>

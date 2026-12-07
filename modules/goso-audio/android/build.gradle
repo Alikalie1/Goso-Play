@@ -1,0 +1,19 @@
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'expo.modules.gosoaudio'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.gosoaudio"
+  compileSdkVersion safeExtGet("compileSdkVersion", 36)
+
+  defaultConfig {
+    minSdkVersion safeExtGet("minSdkVersion", 24)
+  }
+}
+
+dependencies {
+  implementation 'androidx.media3:media3-exoplayer:1.4.1'
+}
