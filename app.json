@@ -6,7 +6,7 @@
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "gosoplay",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "com.alikalie1.gosoplay"
@@ -21,7 +21,7 @@
         "READ_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#F8F5FC",
+        "backgroundColor": "#14082E",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -36,7 +36,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F8F5FC",
+          "backgroundColor": "#14082E",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120
         }
@@ -64,19 +64,37 @@
         {
           "photosPermission": "Goso Play needs access to your music and videos to show your library.",
           "savePhotosPermission": "Goso Play needs access to save media.",
-          "granularPermissions": ["audio", "video"]
+          "granularPermissions": [
+            "audio",
+            "video"
+          ]
         }
       ],
       "expo-screen-orientation",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false,
+          "hidden": false,
+          "style": "dark"
+        }
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
+      "reactCompiler": false
     },
     "extra": {
-      "router": { "asyncRoutes": { "web": true } },
-      "eas": { "projectId": "fa972d04-acdc-4706-b1dc-f7257ff98b23" }
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "fa972d04-acdc-4706-b1dc-f7257ff98b23"
+      }
     }
   }
 }

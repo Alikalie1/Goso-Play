@@ -4,39 +4,21 @@
  */
 
 import '@/global.css';
-
-import {
-  DynamicColorIOS,
-  Platform,
-  PlatformColor,
-  type ColorValue,
-} from 'react-native';
-
-function adaptiveColor(
-  light: string,
-  dark: string,
-  androidResource: string,
-  webVariable: string,
-): ColorValue {
-  if (Platform.OS === 'ios') return DynamicColorIOS({ light, dark });
-  if (Platform.OS === 'android') return PlatformColor(`?attr/${androidResource}`);
-  if (Platform.OS === 'web') return `var(--goso-${webVariable})`;
-  return dark;
-}
+import { Platform } from 'react-native';
+import { colors, spacing } from '@/theme/tokens';
 
 export const Brand = {
-  violet: '#7C3AED',
+  violet: colors.primary,
+  primarySoft: colors.primarySoft,
   pink: '#DB2777',
-  gold: adaptiveColor('#845800', '#FBBF24', 'colorAccent', 'gold'),
-  background: adaptiveColor('#F8F5FC', '#14082E', 'colorBackground', 'background'),
-  surface: adaptiveColor('#FFFFFF', '#21113B', 'colorBackgroundFloating', 'surface'),
-  surfaceRaised: adaptiveColor('#EEE7F7', '#2A1748', 'colorBackgroundFloating', 'surface-raised'),
-  text: Platform.OS === 'android'
-    ? '#7C3AED'
-    : adaptiveColor('#7C3AED', '#F0ABFC', 'textColorPrimary', 'text'),
-  textMuted: adaptiveColor('#6B4E91', '#E0B8F5', 'textColorSecondary', 'text-muted'),
-  danger: adaptiveColor('#B42344', '#FB7185', 'colorError', 'danger'),
-  success: adaptiveColor('#087443', '#34D399', 'colorAccent', 'success'),
+  gold: colors.accent,
+  background: colors.bg,
+  surface: colors.surface,
+  surfaceRaised: colors.surfaceHigh,
+  text: colors.text,
+  textMuted: colors.textMuted,
+  danger: colors.danger,
+  success: colors.success,
 } as const;
 
 export const Colors = {
@@ -86,10 +68,10 @@ export const Fonts = Platform.select({
 export const Spacing = {
   half: 2,
   one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
+  two: spacing[1],
+  three: spacing[2],
+  four: spacing[3],
+  five: spacing[4],
   six: 64,
 } as const;
 

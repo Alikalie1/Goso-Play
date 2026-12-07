@@ -66,7 +66,10 @@ export function AuthField({ label, error, password = false, style, ...inputProps
         <TextInput
           {...inputProps}
           secureTextEntry={password ? hidden : inputProps.secureTextEntry}
+          keyboardAppearance="dark"
           placeholderTextColor={Brand.textMuted}
+          selectionColor={Brand.primarySoft}
+          cursorColor={Brand.gold}
           style={[
             styles.input,
             error ? styles.invalidInput : null,
@@ -288,10 +291,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 18,
     borderRadius: 14,
-    backgroundColor: Brand.violet,
+    backgroundColor: Brand.gold,
   },
   primaryButtonText: {
-    color: '#FFFFFF',
+    color: '#14082E',
     fontSize: 15,
     fontWeight: '800',
   },

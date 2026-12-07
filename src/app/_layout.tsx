@@ -1,11 +1,10 @@
 import {
-  DarkTheme,
-  DefaultTheme,
   Stack,
   ThemeProvider as NavigationThemeProvider,
   useRouter,
   useSegments,
 } from 'expo-router';
+import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as ScreenOrientation from 'expo-screen-orientation';
@@ -16,7 +15,8 @@ import { Brand } from '@/constants/theme';
 import { PlayerProvider } from '@/components/PlayerProvider';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
-import { ThemeProvider, useAppTheme } from '@/providers/ThemeProvider';
+import { ThemeProvider } from '@/providers/ThemeProvider';
+import { colors } from '@/theme/tokens';
 import {
   LibraryPermissionProvider,
   useLibraryPermission,
@@ -29,7 +29,6 @@ void SplashScreen.preventAutoHideAsync().catch((error: unknown) => {
 
 function RootNavigator() {
   const { isGuest, isLoading, session } = useAuth();
-  const { colorScheme } = useAppTheme();
   const { hasAccess, isLoading: isPermissionLoading } = useLibraryPermission();
   const segments = useSegments();
   const router = useRouter();
@@ -66,10 +65,9 @@ function RootNavigator() {
     if (Platform.OS === 'web') return;
 
     void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(
-      (error: unknown) => {
-        console.error('Could not set the initial portrait orientation.', error);
-      },
+      (error: unknown) => console.error('Could not set the initial portrait orientation.', error),
     );
+    NavigationBar.setStyle('dark');
   }, []);
 
   useEffect(() => {
@@ -121,8 +119,21 @@ function RootNavigator() {
   ]);
 
   return (
-    <NavigationThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+    <NavigationThemeProvider
+      value={{
+        dark: true,
+        colors: {
+          primary: colors.primary,
+          background: colors.bg,
+          card: colors.surface,
+          text: colors.text,
+          border: colors.border,
+          notification: colors.accent,
+        },
+        fonts: { regular: {}, medium: {}, bold: {}, heavy: {} } as never,
+      }}>
+      <NavigationBar style="dark" />
+      <StatusBar style="light" />
       <Stack
         screenOptions={{
           headerShown: false,

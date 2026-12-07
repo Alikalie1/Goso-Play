@@ -6,7 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -27,7 +26,6 @@ import { useAdminAccess } from '@/hooks/useAdminAccess';
 import { requireAccount } from '@/lib/requireAccount';
 import { getProfileAvatarUri } from '@/lib/profileSetup';
 import { useAuth } from '@/providers/AuthProvider';
-import { useAppTheme, type ThemeMode } from '@/providers/ThemeProvider';
 
 const GENDERS: { value: ProfileGender; label: string }[] = [
   { value: 'male', label: 'Male' },
@@ -41,12 +39,10 @@ export default function ProfileScreen() {
   const userId = session?.user.id;
   const router = useRouter();
   const { isAdmin, error: roleError, isLoading: isRoleLoading, refresh } = useAdminAccess();
-  const { mode, colorScheme, error: themeError, setMode } = useAppTheme();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [themeSaveError, setThemeSaveError] = useState<string | null>(null);
   const [profile, setProfile] = useState<CloudProfile | null>(null);
   const [avatarUri, setAvatarUri] = useState<string | null>(null);
   const [fullName, setFullName] = useState('');
@@ -109,19 +105,6 @@ export default function ProfileScreen() {
       );
     } finally {
       setIsSavingProfile(false);
-    }
-  };
-
-  const handleThemeChange = async (nextMode: ThemeMode) => {
-    setThemeSaveError(null);
-    try {
-      await setMode(nextMode);
-    } catch (themeSaveError: unknown) {
-      setThemeSaveError(
-        themeSaveError instanceof Error
-          ? themeSaveError.message
-          : 'Unable to save your appearance setting.',
-      );
     }
   };
 
@@ -257,44 +240,6 @@ export default function ProfileScreen() {
           </>
         )}
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Appearance</Text>
-          <View style={styles.themeRow}>
-            <View style={styles.themeDescription}>
-              <Text style={styles.detail}>App theme</Text>
-              <Text style={styles.hint}>
-                {mode === 'system'
-                  ? `Following your device (${colorScheme} mode)`
-                  : `${mode.charAt(0).toUpperCase()}${mode.slice(1)} mode`}
-              </Text>
-            </View>
-            <Switch
-              accessibilityLabel="Dark theme"
-              accessibilityRole="switch"
-              onValueChange={(enabled) => {
-                void handleThemeChange(enabled ? 'dark' : 'light');
-              }}
-              thumbColor={colorScheme === 'dark' ? Brand.violet : '#FFFFFF'}
-              trackColor={{ false: '#B9A8D4', true: Brand.pink }}
-              value={colorScheme === 'dark'}
-            />
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: mode === 'system' }}
-            onPress={() => void handleThemeChange('system')}
-            style={[styles.systemButton, mode === 'system' && styles.systemButtonSelected]}>
-            <Text style={[styles.systemButtonText, mode === 'system' && styles.selectedChoiceText]}>
-              Use device setting
-            </Text>
-          </Pressable>
-          {(themeError || themeSaveError) && (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {themeSaveError ?? themeError}
-            </Text>
-          )}
-        </View>
 
         {!isGuest && recentlyPlayed.length > 0 && (
           <View style={styles.section}>

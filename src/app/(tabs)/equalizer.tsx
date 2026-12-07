@@ -21,7 +21,6 @@ import {
 } from '@/lib/cloud';
 import { requireAccount } from '@/lib/requireAccount';
 import { useAuth } from '@/providers/AuthProvider';
-import { useAppTheme } from '@/providers/ThemeProvider';
 
 const VOLUME_PRESETS = [
   { label: 'Quiet', value: 0.25 },
@@ -40,7 +39,6 @@ function validGains(value: unknown): value is number[] {
 export default function EqualizerScreen() {
   const { currentTrack, error, setVolume, volume } = usePlayer();
   const { isGuest, session } = useAuth();
-  const { colorScheme } = useAppTheme();
   const userId = session?.user.id;
   const [sliderWidth, setSliderWidth] = useState(1);
   const [presets, setPresets] = useState<EqPreset[]>([]);
@@ -197,7 +195,7 @@ export default function EqualizerScreen() {
         </View>
 
         <EqualizerPanel
-          theme={colorScheme}
+          theme="dark"
           value={eqValue}
           preset={activePreset}
           onChange={setEqValue}

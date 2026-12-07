@@ -26,7 +26,6 @@ import { usePublicSettings } from '@/hooks/usePublicSettings';
 import { useLibraryPermission } from '@/providers/LibraryPermissionProvider';
 import { usePagedMedia } from '@/hooks/usePagedMedia';
 import { useAuth } from '@/providers/AuthProvider';
-import { useAppTheme } from '@/providers/ThemeProvider';
 
 const getTrackKey = (track: LocalTrack) => track.track_key;
 
@@ -42,9 +41,7 @@ export default function SongsScreen() {
   const { hasAccess } = useLibraryPermission();
   const { isGuest, session } = useAuth();
   const sessionUserId = session?.user.id;
-  const { colorScheme } = useAppTheme();
-  const searchIconTint =
-    colorScheme === 'light' ? Colors.light.textSecondary : Colors.dark.textSecondary;
+  const searchIconTint = Colors.dark.textSecondary;
   const { settings, error: settingsError } = usePublicSettings();
   const { currentTrack, isPlaying, playFrom } = usePlayer();
   const [query, setQuery] = useState('');

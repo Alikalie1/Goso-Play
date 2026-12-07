@@ -139,7 +139,7 @@ export default function ProfileSetupScreen() {
         <Text style={styles.eyebrow}>WELCOME TO GOSO PLAY</Text>
         <Text style={styles.title}>Set up your profile</Text>
         <Text style={styles.subtitle}>
-          Add a photo and personalize your listening experience. Change your theme anytime in Profile.
+          Add a photo and personalize your Goso Night listening experience.
         </Text>
 
         <View style={styles.avatarWrap}>
