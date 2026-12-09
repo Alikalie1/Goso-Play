@@ -1,8 +1,5 @@
-import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useVideoPlayer, type VideoThumbnail } from 'expo-video';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -39,30 +36,6 @@ function VideoCard({
   video: LocalVideo;
   onPress: () => void;
 }) {
-  const player = useVideoPlayer(video.uri);
-  const [thumbnail, setThumbnail] = useState<VideoThumbnail | null>(null);
-  const [thumbnailError, setThumbnailError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void player
-      .generateThumbnailsAsync([0])
-      .then(([generated]) => {
-        if (active && generated) setThumbnail(generated);
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          setThumbnailError(
-            error instanceof Error ? error.message : 'Unable to create video thumbnail.',
-          );
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [player]);
-
   return (
     <Pressable
       accessibilityRole="button"
@@ -70,17 +43,13 @@ function VideoCard({
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View style={styles.thumbnailFrame}>
-        {thumbnail ? (
-          <Image source={thumbnail} contentFit="cover" style={styles.thumbnail} />
-        ) : (
-          <View style={styles.thumbnailPlaceholder}>
-            {thumbnailError ? (
-              <Text numberOfLines={2} style={styles.thumbnailError}>Thumbnail unavailable</Text>
-            ) : (
-              <ActivityIndicator color={Brand.gold} />
-            )}
-          </View>
-        )}
+        <View style={styles.thumbnailPlaceholder}>
+          <SymbolView
+            name={{ ios: 'film', android: 'movie', web: 'movie' }}
+            size={40}
+            tintColor={Brand.textMuted}
+          />
+        </View>
         <View style={styles.playBadge}>
           <SymbolView
             name={{ ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' }}
@@ -99,13 +68,8 @@ export default function VideosScreen() {
   const router = useRouter();
   const { hasAccess } = useLibraryPermission();
   const { settings, error: settingsError } = usePublicSettings();
-  const [query, setQuery] = useState('');
   const { items, isLoading, isLoadingMore, hasNextPage, error, refresh, loadMore } =
     usePagedMedia(getVideoPage, getVideoKey);
-  const filteredVideos = useMemo(() => {
-    const search = query.trim().toLocaleLowerCase();
-    return search ? items.filter((video) => video.title.toLocaleLowerCase().includes(search)) : items;
-  }, [items, query]);
 
   if (!hasAccess) {
     return (
@@ -166,8 +130,8 @@ export default function VideosScreen() {
       )}
 
       <FlatList
-        contentContainerStyle={filteredVideos.length ? styles.grid : styles.emptyGrid}
-        data={filteredVideos}
+        contentContainerStyle={items.length ? styles.grid : styles.emptyGrid}
+        data={items}
         keyExtractor={getVideoKey}
         numColumns={2}
         onEndReached={() => void loadMore()}
@@ -181,9 +145,9 @@ export default function VideosScreen() {
         }
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>{query ? 'No matching videos' : 'No videos found'}</Text>
+            <Text style={styles.emptyTitle}>No videos found</Text>
             <Text style={styles.body}>
-              {query ? 'Try another title or filename.' : 'Videos on this device will appear here.'}
+              Videos on this device will appear here.
             </Text>
           </View>
         }
@@ -276,20 +240,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: Brand.surface,
   },
-  thumbnail: {
-    width: '100%',
-    height: '100%',
-  },
   thumbnailPlaceholder: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 10,
-  },
-  thumbnailError: {
-    color: Brand.textMuted,
-    fontSize: 11,
-    textAlign: 'center',
+    backgroundColor: Brand.surfaceRaised,
   },
   playBadge: {
     position: 'absolute',

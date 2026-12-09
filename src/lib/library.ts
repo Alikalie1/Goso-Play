@@ -1,6 +1,7 @@
 import * as MediaLibrary from 'expo-media-library/legacy';
 
 export const MEDIA_PAGE_SIZE = 500;
+const VIDEO_PAGE_SIZE = 60;
 
 export type LocalTrack = {
   track_key: string;
@@ -60,7 +61,7 @@ export async function getAudioPage(cursor?: string): Promise<MediaPage<LocalTrac
 
 export async function getVideoPage(cursor?: string): Promise<MediaPage<LocalVideo>> {
   const page = await MediaLibrary.getAssetsAsync({
-    first: MEDIA_PAGE_SIZE,
+    first: VIDEO_PAGE_SIZE,
     after: cursor,
     mediaType: MediaLibrary.MediaType.video,
   });

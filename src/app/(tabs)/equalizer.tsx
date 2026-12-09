@@ -76,19 +76,20 @@ export default function EqualizerScreen() {
   useEffect(() => {
     void AsyncStorage.setItem(EQ_STORAGE_KEY, JSON.stringify(eqValue)).catch(() => {});
     if (Platform.OS !== 'android') return;
-    try {
+    const timer = setTimeout(() => {
       void GosoAudio.setEq({
         enabled: eqValue.enabled,
         bandLevels: eqValue.gains,
         bassStrength: eqValue.bass,
+      }).catch((effectError: unknown) => {
+        setPresetError(
+          effectError instanceof Error
+            ? effectError.message
+            : 'This device could not enable the equalizer effect.',
+        );
       });
-    } catch (effectError: unknown) {
-      setPresetError(
-        effectError instanceof Error
-          ? effectError.message
-          : 'This device could not enable the equalizer effect.',
-      );
-    }
+    }, 150);
+    return () => clearTimeout(timer);
   }, [eqValue]);
 
   useEffect(() => {

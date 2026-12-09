@@ -87,12 +87,12 @@ class GosoAudioModule : Module() {
       player?.seekToPreviousMediaItem()
     }
 
-    Function("setEq") { settings: Map<String, Any?> ->
+    AsyncFunction("setEq") { settings: Map<String, Any?> ->
       eqEnabled = settings["enabled"] as? Boolean ?: true
       val levels = settings["bandLevels"] as? List<*> ?: emptyList<Any?>()
       bandLevels = levels.mapNotNull { (it as? Number)?.toInt() }.toMutableList()
       bassStrength = ((settings["bassStrength"] as? Number)?.toInt() ?: 200).coerceIn(0, 100)
-      player?.audioSessionId?.let { attachEffects(it) }
+      player?.audioSessionId?.takeIf { it > 0 }?.let { attachEffects(it) }
     }
 
     AsyncFunction("getEqInfo") {
@@ -120,6 +120,7 @@ class GosoAudioModule : Module() {
     }
   }
 
+  @Synchronized
   private fun releaseEffects() {
     try { equalizer?.enabled = false } catch (_: Throwable) {}
     try { bassBoost?.enabled = false } catch (_: Throwable) {}
@@ -132,6 +133,7 @@ class GosoAudioModule : Module() {
     loudness = null
   }
 
+  @Synchronized
   private fun attachEffects(audioSessionId: Int) {
     if (audioSessionId == 0) return
     releaseEffects()

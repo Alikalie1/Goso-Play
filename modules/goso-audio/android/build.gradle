@@ -7,10 +7,10 @@ version = '1.0.0'
 
 android {
   namespace "expo.modules.gosoaudio"
-  compileSdkVersion safeExtGet("compileSdkVersion", 36)
+  compileSdkVersion rootProject.ext.compileSdkVersion
 
   defaultConfig {
-    minSdkVersion safeExtGet("minSdkVersion", 24)
+    minSdkVersion rootProject.ext.minSdkVersion
   }
 }
 

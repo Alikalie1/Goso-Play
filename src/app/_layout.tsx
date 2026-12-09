@@ -78,7 +78,7 @@ function RootNavigator({
 
   useEffect(() => {
     if (isLoading) return;
-    if (Platform.OS === 'web' && (!currentGroup || currentGroup === '(website)')) return;
+    if (currentGroup === '(website)' || (Platform.OS === 'web' && !currentGroup)) return;
     const inAuthGroup = currentGroup === '(auth)';
     const inPermissionScreen = currentGroup === 'permissions';
     const inProfileSetup = currentGroup === 'profile-setup';
